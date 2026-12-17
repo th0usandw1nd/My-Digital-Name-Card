@@ -11,6 +11,8 @@ SECTION_TITLES = [
 
 Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 
+Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
 
 class Section(BaseModel):
     title: str = Field(max_length=60)
@@ -24,6 +26,7 @@ class CardContent(BaseModel):
     goal: str = Field(default="", max_length=80)
     tags: list[Tag] = Field(default=[], max_length=12)
     sections: list[Section] = Field(max_length=12)
+    questions: list[Question] = Field(default=[], max_length=4)  # 範例問題，沒填時前端用段落標題產生
 
 
 def new_content(name: str) -> dict:
@@ -38,4 +41,5 @@ def public_version(content: dict) -> dict | None:
         {"title": s["title"].strip() or "其他", "body": s["body"].strip()}
         for s in content["sections"] if s["body"].strip()
     ]
-    return {**content, "name": name, "sections": sections} if name and sections else None
+    questions = content.get("questions", [])  # 較早儲存的名片沒有這個欄位
+    return {**content, "name": name, "sections": sections, "questions": questions} if name and sections else None

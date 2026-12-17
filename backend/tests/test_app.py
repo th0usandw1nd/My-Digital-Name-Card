@@ -64,7 +64,7 @@ def save(client, **kw):
 
 def test_register_login_logout(browser):
     a = register(browser(), "ming")
-    assert a.get("/api/auth/me").json() == {"email": "ming@example.com", "username": "ming", "role": "student"}
+    assert a.get("/api/auth/me").json() == {"email": "ming@example.com", "username": "ming", "role": "student", "avatar": None}
     token = a.cookies["card_session"]
     a.post("/api/auth/logout")
     assert a.get("/api/auth/me").json() is None
@@ -183,6 +183,61 @@ def test_deleted_sample_does_not_come_back(browser):
     assert admin.delete("/api/admin/cards/linyuchen").status_code == 204
     init_db()  # 等於重新啟動後端
     assert browser().get("/api/cards/linyuchen").status_code == 404
+
+
+JPEG = b"\xff\xd8\xff" + b"fake image"
+
+
+def test_avatar_upload_replace_and_remove(browser):
+    a, visitor = register(browser(), "ming"), browser()
+    mine = a.put("/api/me/avatar", content=JPEG).json()["avatar"]
+    assert a.get("/api/auth/me").json()["avatar"] == mine
+    res = a.get(mine)
+    assert res.content == JPEG and res.headers["content-type"] == "image/jpeg"
+    assert visitor.get("/api/cards/ming/avatar").status_code == 404  # 名片還沒公開，頭像也不公開
+
+    save(a)
+    url = visitor.get("/api/cards/MING").json()["avatar"]
+    assert url == next(c["avatar"] for c in visitor.get("/api/cards").json() if c["username"] == "ming")
+    assert visitor.get(url).content == JPEG
+    assert visitor.get("/api/cards/linyuchen").json()["avatar"] is None
+
+    assert a.put("/api/me/avatar", content=JPEG + b"2").json()["avatar"] != mine  # 網址改變，瀏覽器才會更新
+    assert visitor.get("/api/cards/ming/avatar").content == JPEG + b"2"
+    assert a.delete("/api/me/avatar").json()["avatar"] is None
+    assert visitor.get("/api/cards/ming").json()["avatar"] is None
+    assert visitor.get("/api/cards/ming/avatar").status_code == 404
+
+
+def test_avatar_rules(browser):
+    a = register(browser(), "ming")
+    assert browser().put("/api/me/avatar", content=JPEG).status_code == 401
+    assert browser().get("/api/me/avatar").status_code == 401
+    assert a.put("/api/me/avatar", content=b"<svg onload=alert(1)>").status_code == 415
+    assert a.put("/api/me/avatar", content=JPEG + b"x" * 200_000).status_code == 413
+    assert a.put("/api/me/avatar", content=JPEG, headers={"Origin": "https://evil.example"}).status_code == 403
+    assert a.get("/api/auth/me").json()["avatar"] is None
+
+
+def test_deleting_a_card_also_deletes_the_avatar(browser):
+    a, admin = register(browser(), "ming"), register_admin(browser())
+    save(a)
+    a.put("/api/me/avatar", content=JPEG)
+    assert admin.delete("/api/admin/cards/ming").status_code == 204
+    assert a.get("/api/auth/me").json()["avatar"] is None
+
+
+def test_sample_questions(browser):
+    a, visitor = register(browser(), "ming"), browser()
+    assert visitor.get("/api/cards/linyuchen").json()["questions"] == []  # 舊名片沒有這個欄位也能讀取
+
+    def put(questions):
+        return a.put("/api/me/card", json={**content(), "questions": questions})
+
+    assert put([" 你最喜歡哪個專題？ ", "你會什麼？"]).status_code == 200
+    assert visitor.get("/api/cards/ming").json()["questions"] == ["你最喜歡哪個專題？", "你會什麼？"]
+    for bad in ([""], ["字" * 101], ["問"] * 5):
+        assert put(bad).status_code == 422
 
 
 def test_chat_uses_the_right_card_and_refreshes(browser):

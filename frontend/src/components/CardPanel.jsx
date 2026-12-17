@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Avatar from './Avatar.jsx'
 import PortfolioScene from './PortfolioScene.jsx'
 
 export default function CardPanel({ card, activeId, onSelect }) {
@@ -8,7 +9,7 @@ export default function CardPanel({ card, activeId, onSelect }) {
   return (
     <div className="panel">
       <header className="profile">
-        <div className="avatar">{card.name.slice(0, 1)}</div>
+        <Avatar src={card.avatar} name={card.name} />
         <div>
           <h1>{card.name}</h1>
           <p className="muted">{[card.school, card.goal].filter(Boolean).join('・')}</p>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 const MAX_SECTIONS = 12
+const MAX_QUESTIONS = 4
 
 // 給每個段落一個編號，刪除中間段落時 React 才不會弄混輸入框
 let nextKey = 0
@@ -11,6 +12,8 @@ export default function CardEditor({ content, onSave, onCancel }) {
     ...content,
     tags: content.tags.join('、'),
     sections: content.sections.map((s) => ({ ...s, key: newKey() })),
+    // 固定顯示 4 格，沒填的格子儲存時會去掉
+    questions: Array.from({ length: MAX_QUESTIONS }, (_, i) => content.questions?.[i] ?? ''),
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -30,7 +33,12 @@ export default function CardEditor({ content, onSave, onCancel }) {
     setBusy(true)
     setError('')
     try {
-      await onSave({ ...form, tags, sections: form.sections.map(({ title, body }) => ({ title, body })) })
+      await onSave({
+        ...form,
+        tags,
+        sections: form.sections.map(({ title, body }) => ({ title, body })),
+        questions: form.questions.map((q) => q.trim()).filter(Boolean),
+      })
     } catch (err) {
       setError(err.message) // 儲存失敗時留在編輯畫面，內容不會不見
       setBusy(false)
@@ -65,6 +73,14 @@ export default function CardEditor({ content, onSave, onCancel }) {
           ＋ 新增段落
         </button>
       )}
+
+      <h2>範例問題</h2>
+      <p className="muted">顯示在聊天框上方，訪客點一下就能提問，最多 {MAX_QUESTIONS} 題。全部留空時，會用段落標題自動產生。</p>
+      {form.questions.map((q, i) => (
+        <input key={i} aria-label={`範例問題 ${i + 1}`} value={q} maxLength={100}
+          placeholder={i === 0 ? '例如：你在專題裡負責什麼？' : ''}
+          onChange={(e) => setForm({ ...form, questions: form.questions.map((x, j) => (j === i ? e.target.value : x)) })} />
+      ))}
 
       <div className="editor-foot">
         {error && <p className="notice bad" role="alert">{error}</p>}

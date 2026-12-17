@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlmodel import Session, col, update
 
 import auth
+import avatars
 import card_routes
 import rag
 from cards import public_version
@@ -52,6 +53,7 @@ app.include_router(auth.router)
 app.include_router(card_routes.public)
 app.include_router(card_routes.mine)
 app.include_router(card_routes.admin)
+app.include_router(avatars.router)
 
 
 # ---- 組合 AI 分身的提示詞 ----------------------------------------------------

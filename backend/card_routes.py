@@ -13,7 +13,7 @@ from sqlmodel import col, select, update
 import rag
 from auth import DB, admin_user, current_user
 from cards import CardContent, new_content, public_version
-from db import Card, User, now
+from db import Avatar, Card, User, now
 
 log = logging.getLogger("uvicorn.error")
 
@@ -25,15 +25,23 @@ admin = APIRouter(prefix="/api/admin", tags=["管理員"], dependencies=[Depends
 # ---- 訪客 ------------------------------------------------------------------
 @public.get("")
 def list_cards(db: DB):
-    rows = db.exec(select(User.username, Card.content).join(Card).order_by(User.username))
-    cards = [(username, public_version(content)) for username, content in rows]
-    return [{"username": username, **{k: card[k] for k in ("name", "school", "goal", "tags")}}
-            for username, card in cards if card]
+    rows = db.exec(select(User.username, Card.content, Avatar.version).join(Card)
+                   .outerjoin(Avatar, col(Avatar.user_id) == User.id).order_by(User.username))
+    cards = [(username, public_version(content), version) for username, content, version in rows]
+    return [{"username": username, "avatar": avatar_url(username, version),
+             **{k: card[k] for k in ("name", "school", "goal", "tags")}}
+            for username, card, version in cards if card]
 
 
 @public.get("/{username}")
 def read_card(username: str, db: DB):
-    return public_version(find_public(db, username).content)
+    card = find_public(db, username)
+    version = db.exec(select(Avatar.version).where(Avatar.user_id == card.user_id)).first()
+    return {**public_version(card.content), "avatar": avatar_url(username.lower(), version)}
+
+
+def avatar_url(username: str, version: str | None) -> str | None:
+    return f"/api/cards/{username}/avatar?v={version}" if version else None
 
 
 def find_public(db, username: str) -> Card:
@@ -106,9 +114,11 @@ def list_all_cards(db: DB):
 
 @admin.delete("/cards/{username}", status_code=204)
 def delete_card(username: str, db: DB):
-    """永久刪除名片和它的向量。帳號會保留，學生可以重新填寫。"""
+    """永久刪除名片、向量和頭像。帳號會保留，學生可以重新填寫。"""
     card = db.exec(select(Card).join(User).where(User.username == username.lower())).first()
     if card is None:
         raise HTTPException(404, "這張名片已經不存在")
+    if avatar := db.get(Avatar, card.user_id):
+        db.delete(avatar)
     db.delete(card)
     db.commit()

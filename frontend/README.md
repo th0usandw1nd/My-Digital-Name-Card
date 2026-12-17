@@ -18,11 +18,16 @@ npm run dev
 | `/` | `src/pages/HomePage.jsx` | 所有公開的名片 |
 | `/login` | `src/pages/LoginPage.jsx` | 登入與註冊 |
 | `/u/名片網址` | `src/pages/CardPage.jsx` | 個人名片頁；登入的本人會多出編輯按鈕 |
+| `/profile` | `src/pages/ProfilePage.jsx` | 個人資料：電子郵件、上傳頭像 |
 | `/admin` | `src/pages/AdminPage.jsx` | 管理員查看和刪除所有名片 |
 | `/demo` | `src/pages/CardPage.jsx` | 離線範例，聊天是模擬的 |
 
 ## 其他檔案
 
+- `src/App.jsx`：每一頁共用的頂部列和側欄，以及網址與頁面的對應
+- `src/components/Sidebar.jsx`：側欄的選單項目
+- `src/api/avatar.js`：上傳前把圖片裁成 256×256
+- `src/data/card.js`：整理名片內容、產生預設的範例問題
 - `src/api/client.js`：呼叫後端的共用函式
 - `src/api/chat.js`：唯一的聊天入口 `streamReply()`，連不上後端時自動改用模擬回覆
 - `src/auth.jsx`：記住現在是誰登入

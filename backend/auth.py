@@ -15,7 +15,7 @@ from sqlmodel import Session, col, delete, select
 
 from cards import new_content
 from config import COOKIE_SECURE
-from db import Card, LoginSession, User, get_session, now
+from db import Avatar, Card, LoginSession, User, get_session, now
 
 COOKIE_NAME = "card_session"
 SESSION_SECONDS = 7 * 24 * 3600
@@ -85,9 +85,11 @@ def admin_user(user: Annotated[User, Depends(current_user)]) -> User:
     return user
 
 
-def account_view(user: User) -> dict:
+def account_view(db: Session, user: User) -> dict:
     """只回傳給本人。"""
-    return {"email": user.email, "username": user.username, "role": user.role}
+    version = db.exec(select(Avatar.version).where(Avatar.user_id == user.id)).first()
+    return {"email": user.email, "username": user.username, "role": user.role,
+            "avatar": f"/api/me/avatar?v={version}" if version else None}
 
 
 def start_session(db: Session, response: Response, user: User) -> dict:
@@ -100,7 +102,7 @@ def start_session(db: Session, response: Response, user: User) -> dict:
         httponly=True,  # 網頁上的 JavaScript 讀不到
         samesite="lax", secure=COOKIE_SECURE,
     )
-    return account_view(user)
+    return account_view(db, user)
 
 
 @router.post("/register", status_code=201)
@@ -152,6 +154,6 @@ def logout(response: Response, db: DB, card_session: Annotated[str | None, Cooki
 
 
 @router.get("/me")
-def me(user: Annotated[User | None, Depends(optional_user)]):
+def me(db: DB, user: Annotated[User | None, Depends(optional_user)]):
     """目前登入的人；沒登入時回傳 null。"""
-    return account_view(user) if user else None
+    return account_view(db, user) if user else None

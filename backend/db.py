@@ -1,4 +1,4 @@
-"""資料庫：三張資料表（使用者、登入紀錄、名片）。
+"""資料庫：四張資料表（使用者、登入紀錄、名片、頭像）。
 
 使用 SQLite：整個資料庫就是 data/app.db 這一個檔案，不用安裝伺服器。
 以後要換 PostgreSQL，主要改 DATABASE_URL，其他程式大多不用動。
@@ -52,6 +52,13 @@ class Card(SQLModel, table=True):
     version: int = 1  # 每次儲存加 1，用來避免把舊內容的向量寫到新內容上
     updated_at: int = Field(default_factory=now)
     search_index: dict | None = Field(default=None, sa_column=Column(JSON(none_as_null=True)))  # 向量，聊天檢索用
+
+
+class Avatar(SQLModel, table=True):
+    """一位使用者最多一張頭像。和名片分開存，讀取名片時才不用連圖片一起讀。"""
+    user_id: int = Field(foreign_key="user.id", primary_key=True)
+    image: bytes
+    version: str  # 圖片的雜湊，放在網址後面，換頭像時瀏覽器才會重新下載
 
 
 def get_session():

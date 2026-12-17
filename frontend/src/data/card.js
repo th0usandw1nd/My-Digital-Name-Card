@@ -16,14 +16,14 @@ function parseSections(raw) {
 }
 
 // 把後端的名片內容整理成畫面要用的樣子：補上段落編號和範例問題。
+// 學生有自己填範例問題時就用學生的，沒填時用段落標題產生。
 export function prepareCard(content) {
   const sections = content.sections.filter((s) => s.body.trim()).map((s, id) => ({ ...s, id }))
-  return {
-    ...content,
-    sections,
-    // Set 會去掉重複的問題（例如兩個段落的標題相同）
-    sampleQuestions: [...new Set(['請介紹你自己。', ...sections.slice(1, 4).map((s) => `可以多說說「${s.title}」嗎？`)])],
-  }
+  const questions = content.questions?.length
+    ? content.questions
+    : ['請介紹你自己。', ...sections.slice(1, 4).map((s) => `可以多說說「${s.title}」嗎？`)]
+  // Set 會去掉重複的問題（例如兩個段落的標題相同）
+  return { ...content, sections, sampleQuestions: [...new Set(questions)] }
 }
 
 // 離線範例：沒有後端時也能展示（/demo）。

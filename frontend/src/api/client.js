@@ -6,13 +6,15 @@ export class ApiError extends Error {
   }
 }
 
+// body 可以是一般資料（轉成 JSON），或圖片檔（Blob，直接送出）。
 export async function api(path, { method = 'GET', body } = {}) {
+  const isFile = body instanceof Blob
   let response
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      headers: body ? { 'Content-Type': isFile ? body.type : 'application/json' } : undefined,
+      body: body && !isFile ? JSON.stringify(body) : body,
     })
   } catch {
     throw new ApiError('連不上後端，請確認後端已經啟動', 0)

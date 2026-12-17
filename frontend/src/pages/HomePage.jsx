@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client.js'
+import Avatar from '../components/Avatar.jsx'
 
 export default function HomePage() {
   const [cards, setCards] = useState(null)
@@ -18,7 +19,7 @@ export default function HomePage() {
       <div className="card-grid">
         {cards?.map((c) => (
           <Link key={c.username} to={`/u/${c.username}`} className="card-item">
-            <div className="avatar">{c.name.slice(0, 1)}</div>
+            <Avatar src={c.avatar} name={c.name} />
             <div>
               <h2>{c.name}</h2>
               <p className="muted">{[c.school, c.goal].filter(Boolean).join('・')}</p>

@@ -65,7 +65,7 @@ function VisitorCard({ username }) {
 
 // ---- 自己的頁面：可以編輯，儲存後直接公開 ----------------------------------
 function MyCard({ username }) {
-  const { setUser } = useAuth()
+  const { user, setUser } = useAuth()
   const [mine, setMine] = useState(null)
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState('')
@@ -77,7 +77,7 @@ function MyCard({ username }) {
     })
   }, [])
 
-  const card = useMemo(() => mine && prepareCard(mine.content), [mine])
+  const card = useMemo(() => mine && { ...prepareCard(mine.content), avatar: user.avatar }, [mine, user.avatar])
 
   if (!mine) return error ? <Message text={error} /> : <main className="page muted">載入中…</main>
 

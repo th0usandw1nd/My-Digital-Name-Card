@@ -66,7 +66,7 @@ function CardItem({ card, onDelete }) {
       <div className="actions">
         {confirming ? (
           <>
-            <span>確定刪除「{content.name || username}」的名片？無法復原。</span>
+            <span>確定刪除「{content.name || username}」的名片和頭像？無法復原。</span>
             <button disabled={busy} onClick={() => setConfirming(false)}>取消</button>
             <button className="danger" disabled={busy} onClick={confirmDelete}>確定刪除</button>
           </>
