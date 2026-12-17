@@ -13,8 +13,10 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, SQLModel, select
 
 import auth
-from db import Card, LoginSession, User, engine
-from main import app, chunk_card
+from db import Card, LoginSession, User, engine, init_db
+import rag
+from main import app
+from rag import chunk_card
 
 PASSWORD = "test-password"
 
@@ -207,6 +209,101 @@ def test_chat_uses_the_right_card_and_refreshes(browser):
     publish("第二版內容")
     answer = ask()
     assert "第二版內容" in answer and "第一版內容" not in answer
+
+
+def card_row(username):
+    with Session(engine) as db:
+        return db.exec(select(Card).join(User).where(User.username == username)).one()
+
+
+@pytest.fixture
+def embedded(monkeypatch):
+    """記錄每一次送去計算向量的文字。"""
+    calls = []
+
+    async def fake(inputs):
+        calls.append(list(inputs))
+        return [rag.fake_vector(t) for t in inputs]
+
+    monkeypatch.setattr(rag, "get_embeddings", fake)
+    return calls
+
+
+def test_saving_creates_vectors_and_chat_reuses_them(browser, embedded):
+    a, admin = register(browser(), "ming"), register_admin(browser())
+    submit(a, body="我做過溫室專題")
+    assert embedded == [["【自我介紹】\n我做過溫室專題"]]  # 空白段落不計算
+    assert a.get("/api/me/card").json()["indexed"] is True
+    card = pending(admin)[0]
+    admin.post(f"/api/admin/cards/{card['id']}/approve", json={"version": card["version"]})
+    row = card_row("ming")
+    assert row.search_index == row.draft_index and row.search_index["items"]
+
+    embedded.clear()
+    browser().post("/api/cards/ming/chat", json={"message": "你好"})
+    assert embedded == [["你好"]]  # 聊天時只需要計算問題的向量
+
+
+def test_only_changed_sections_are_embedded_again(browser, embedded):
+    a = register(browser(), "ming")
+    card = content()
+    card["sections"] = [{"title": "一", "body": "不變"}, {"title": "二", "body": "舊"}]
+    a.put("/api/me/card", json=card)
+    card["sections"][1]["body"] = "新"
+    embedded.clear()
+    a.put("/api/me/card", json=card)
+    assert embedded == [["【二】\n新"]]
+    assert [i["text"] for i in card_row("ming").draft_index["items"]] == ["【一】\n不變", "【二】\n新"]
+
+
+def test_card_is_saved_even_when_ollama_is_down(browser, monkeypatch):
+    a, admin = register(browser(), "ming"), register_admin(browser())
+    a.put("/api/me/card", json=content("舊內容"))
+
+    async def down(inputs):
+        raise rag.EmbeddingError("連不上")
+
+    with monkeypatch.context() as m:
+        m.setattr(rag, "get_embeddings", down)
+        res = a.put("/api/me/card", json=content("新內容"))
+        assert res.status_code == 200 and res.json()["indexed"] is False
+        assert a.get("/api/me/card").json()["content"]["sections"][0]["body"] == "新內容"
+        assert card_row("ming").draft_index is None  # 不能留下舊內容的向量
+        a.post("/api/me/card/submit")
+        card = pending(admin)[0]
+        assert admin.post(f"/api/admin/cards/{card['id']}/approve", json={"version": card["version"]}).status_code == 204
+
+    browser().post("/api/cards/ming/chat", json={"message": "你好"})  # Ollama 恢復後，聊天時自動補算
+    assert "新內容" in card_row("ming").search_index["items"][0]["text"]
+
+
+def test_ollama_embedding_request(monkeypatch):
+    """用假的 Ollama 伺服器確認請求格式與錯誤處理。"""
+    import asyncio
+    import httpx
+    real, seen = httpx.AsyncClient, []
+
+    def use(handler):
+        monkeypatch.setattr(rag.httpx, "AsyncClient", lambda **kw: real(**kw, transport=httpx.MockTransport(handler)))
+
+    def ok(request):
+        seen.append((request.url.path, json.loads(request.content)))
+        return httpx.Response(200, json={"embeddings": [[1.0, 0.0], [0.0, 1.0]]})
+
+    monkeypatch.setattr(rag, "FAKE_OLLAMA", False)
+    use(ok)
+    assert asyncio.run(rag.get_embeddings(["甲", "乙"])) == [[1.0, 0.0], [0.0, 1.0]]
+    assert seen[0][0] == "/api/embed" and seen[0][1]["model"] == "bge-m3" and seen[0][1]["input"] == ["甲", "乙"]
+    use(lambda request: httpx.Response(404, json={"error": "model not found"}))
+    with pytest.raises(rag.EmbeddingError):
+        asyncio.run(rag.get_embeddings(["甲"]))
+
+
+def test_old_database_gets_the_new_column(browser):
+    with engine.begin() as connection:
+        connection.exec_driver_sql("ALTER TABLE card DROP COLUMN draft_index")
+    init_db()
+    assert card_row("linyuchen").published["name"] == "林宇辰"
 
 
 def test_other_sites_cannot_send_changes(browser):

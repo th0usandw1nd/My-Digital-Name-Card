@@ -69,7 +69,7 @@ export default function CardEditor({ content, pending, onSave, onCancel }) {
       <div className="editor-foot">
         {error && <p className="notice bad" role="alert">{error}</p>}
         <button type="button" onClick={onCancel} disabled={busy}>取消</button>
-        <button className="primary" disabled={busy}>儲存草稿</button>
+        <button className="primary" disabled={busy}>{busy ? '儲存中…' : '儲存草稿'}</button>
       </div>
     </form>
   )

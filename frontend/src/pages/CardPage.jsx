@@ -122,6 +122,7 @@ function MyCard({ username }) {
         <strong>{STATUS_TEXT[mine.status]}</strong>
         <span className="muted">
           {!mine.is_public && '　訪客還看不到這張名片。'}
+          {!mine.indexed && draft.sections.length > 0 && '　AI 分身的資料還沒整理好（模型服務未連線），不影響送審，之後會自動補上。'}
           {mine.is_public && mine.status !== 'approved' && '　訪客看到的是上次通過審核的版本。'}
         </span>
         {mine.review_note && <p className="notice bad">管理員的意見：{mine.review_note}</p>}

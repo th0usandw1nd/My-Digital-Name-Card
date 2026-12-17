@@ -4,15 +4,19 @@
 沒有地方可以填「要改誰的名片」，所以改不到別人的。
 """
 
+import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import col, select, update
 
+import rag
 from auth import DB, admin_user, current_user
 from cards import CardContent, for_publishing
 from db import Card, User, now
+
+log = logging.getLogger("uvicorn.error")
 
 public = APIRouter(prefix="/api/cards", tags=["訪客"])
 mine = APIRouter(prefix="/api/me", tags=["我的名片"])
@@ -52,6 +56,7 @@ def owner_view(card: Card) -> dict:
     return {
         "content": card.draft, "status": card.status, "review_note": card.review_note,
         "version": card.version, "is_public": card.published is not None,
+        "indexed": rag.is_current(card.draft_index),  # 這個版本的向量算好了沒
     }
 
 
@@ -61,14 +66,27 @@ def read_mine(card: MyCard):
 
 
 @mine.put("/card")
-def save_mine(body: CardContent, card: MyCard, db: DB):
-    """儲存草稿。審核中再修改，會收回成草稿，需要重新送審。"""
+async def save_mine(body: CardContent, card: MyCard, db: DB):
+    """儲存草稿，並用 bge-m3 轉成向量。審核中再修改，會收回成草稿，需要重新送審。"""
+    old_indexes = (card.search_index, card.draft_index)
     card.draft = body.model_dump()
+    card.draft_index = None
     card.version += 1
     card.status = "draft"
     card.updated_at = now()
     db.add(card)
-    db.commit()
+    db.commit()  # 先存文字，這樣 Ollama 沒開時也不會遺失學生寫的內容
+
+    card_id, version = card.id, card.version
+    content = for_publishing(card.draft)
+    db.commit()  # 計算向量可能要幾秒，這段時間不佔用資料庫
+    try:
+        index = await rag.build_index(content, *old_indexes)
+    except rag.EmbeddingError as e:
+        log.warning("名片已儲存，但向量還沒算好：%s", e)
+    else:  # 計算期間若又存了新版本，就不要寫入舊的向量
+        db.exec(update(Card).where(col(Card.id) == card_id, col(Card.version) == version).values(draft_index=index))
+        db.commit()
     return owner_view(card)
 
 
@@ -125,7 +143,7 @@ def approve(card_id: int, body: ApproveRequest, db: DB):
     card = db.get(Card, card_id)
     if card is None or card.version != body.version:
         raise HTTPException(409, "名片內容已經改變，請重新整理")
-    finish_review(db, card_id, body.version, status="approved", review_note="", search_index=None,
+    finish_review(db, card_id, body.version, status="approved", review_note="", search_index=card.draft_index,
                   published=for_publishing(card.draft), published_version=body.version)
 
 

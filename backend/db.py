@@ -9,7 +9,7 @@ import os
 import time
 from pathlib import Path
 
-from sqlalchemy import JSON, Column, event
+from sqlalchemy import JSON, Column, event, inspect, text
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -50,6 +50,7 @@ class Card(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id", unique=True)
     draft: dict = Field(sa_column=Column(JSON, nullable=False))
+    draft_index: dict | None = Field(default=None, sa_column=Column(JSON(none_as_null=True)))  # 草稿的向量
     version: int = 1  # 每次儲存加 1，避免管理員核准到自己沒看過的內容
     status: str = "draft"  # draft 草稿、pending 待審核、approved 已通過、rejected 已退回
     review_note: str = ""
@@ -57,7 +58,7 @@ class Card(SQLModel, table=True):
     updated_at: int = Field(default_factory=now)
     published: dict | None = Field(default=None, sa_column=Column(JSON(none_as_null=True)))
     published_version: int | None = None
-    search_index: dict | None = Field(default=None, sa_column=Column(JSON(none_as_null=True)))  # 語意向量
+    search_index: dict | None = Field(default=None, sa_column=Column(JSON(none_as_null=True)))  # 公開版本的向量，聊天檢索用
 
 
 def get_session():
@@ -68,6 +69,10 @@ def get_session():
 def init_db() -> None:
     """建立還不存在的資料表，並放入林宇辰範例名片。"""
     SQLModel.metadata.create_all(engine)
+    # 舊的 app.db 沒有 draft_index 欄位，補上即可，原本的資料不受影響
+    if "draft_index" not in {c["name"] for c in inspect(engine).get_columns("card")}:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE card ADD COLUMN draft_index JSON"))
     with Session(engine) as session:
         if session.exec(select(User).where(User.username == "linyuchen")).first():
             return
