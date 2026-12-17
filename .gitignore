@@ -1,0 +1,19 @@
+# 密碼與本機設定（範本請看 .env.example）
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Node
+node_modules/
+dist/
+
+# 其他
+*.zip
+*.log
+.DS_Store
+Thumbs.db
