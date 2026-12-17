@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pwdlib import PasswordHash
 from pwdlib.exceptions import UnknownHashError
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, delete, select
 
@@ -31,16 +31,17 @@ DB = Annotated[Session, Depends(get_session)]
 
 
 class LoginRequest(BaseModel):
-    username: str = Field(max_length=30)
+    email: str = Field(max_length=254)
     password: str = Field(max_length=128)
 
-    @field_validator("username")
+    @field_validator("email")
     @classmethod
     def normalize(cls, value: str) -> str:
-        return value.strip().lower()
+        return value.strip().lower()  # 大小寫視為同一個信箱
 
 
 class RegisterRequest(LoginRequest):
+    email: EmailStr = Field(max_length=254)
     username: str = Field(min_length=3, max_length=30, pattern=r"^[A-Za-z0-9][A-Za-z0-9-]*$")
     password: str = Field(min_length=8, max_length=128)
     name: str = Field(min_length=1, max_length=40)
@@ -85,8 +86,9 @@ def admin_user(user: Annotated[User, Depends(current_user)]) -> User:
     return user
 
 
-def public_user(user: User) -> dict:
-    return {"username": user.username, "role": user.role}
+def account_view(user: User) -> dict:
+    """只回傳給本人。"""
+    return {"email": user.email, "username": user.username, "role": user.role}
 
 
 def start_session(db: Session, response: Response, user: User) -> dict:
@@ -99,7 +101,7 @@ def start_session(db: Session, response: Response, user: User) -> dict:
         httponly=True,  # 網頁上的 JavaScript 讀不到
         samesite="lax", secure=COOKIE_SECURE,
     )
-    return public_user(user)
+    return account_view(user)
 
 
 @router.post("/register", status_code=201)
@@ -107,13 +109,18 @@ def register(body: RegisterRequest, response: Response, db: DB):
     name = body.name.strip()
     if not name:
         raise HTTPException(422, "請填寫姓名")
-    user = User(username=body.username, password_hash=passwords.hash(body.password))
+    username = body.username.lower()
+    if db.exec(select(User).where(User.email == body.email)).first():
+        raise HTTPException(409, "這個電子郵件已經註冊過，請直接登入")
+    if db.exec(select(User).where(User.username == username)).first():
+        raise HTTPException(409, "這個名片網址已經有人使用，請換一個")
+    user = User(email=body.email, username=username, password_hash=passwords.hash(body.password))
     db.add(user)
     try:
         db.flush()
-    except IntegrityError:
+    except IntegrityError:  # 兩個人剛好同時註冊
         db.rollback()
-        raise HTTPException(409, "這個帳號已經有人使用")
+        raise HTTPException(409, "電子郵件或名片網址剛剛被使用了，請再試一次")
     db.add(Card(user_id=user.id, draft=new_draft(name)))
     return start_session(db, response, user)
 
@@ -124,16 +131,16 @@ def login(body: LoginRequest, response: Response, db: DB):
     for name, times in list(failures.items()):
         if times[-1] < cutoff:
             failures.pop(name, None)
-    recent = [t for t in failures.get(body.username, []) if t >= cutoff]
+    recent = [t for t in failures.get(body.email, []) if t >= cutoff]
     if len(recent) >= MAX_FAILURES:
         raise HTTPException(429, "錯誤次數太多，請 5 分鐘後再試")
 
-    user = db.exec(select(User).where(User.username == body.username)).first()
+    user = db.exec(select(User).where(User.email == body.email)).first()
     # 帳號不存在時也做一次比對，讓花的時間差不多，外人較難藉此猜出有哪些帳號
     if not verify_password(body.password, user.password_hash if user else DUMMY_HASH) or user is None:
-        failures[body.username] = [*recent, time.monotonic()]
-        raise HTTPException(401, "帳號或密碼錯誤")
-    failures.pop(body.username, None)
+        failures[body.email] = [*recent, time.monotonic()]
+        raise HTTPException(401, "電子郵件或密碼錯誤")
+    failures.pop(body.email, None)
     return start_session(db, response, user)
 
 
@@ -148,4 +155,4 @@ def logout(response: Response, db: DB, card_session: Annotated[str | None, Cooki
 @router.get("/me")
 def me(user: Annotated[User | None, Depends(optional_user)]):
     """目前登入的人；沒登入時回傳 null。"""
-    return public_user(user) if user else None
+    return account_view(user) if user else None

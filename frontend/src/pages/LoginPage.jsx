@@ -32,10 +32,9 @@ export default function LoginPage() {
           <label>姓名<input name="name" required maxLength={40} autoComplete="name" /></label>
         )}
         <label>
-          帳號
-          <input name="username" required maxLength={30} autoComplete="username" autoCapitalize="none"
-            {...(registering && { minLength: 3, pattern: '[A-Za-z0-9][A-Za-z0-9\\-]*', title: '只能使用英文字母、數字和 -' })} />
-          {registering && <small className="muted">3 到 30 個英文字母、數字或 -。帳號會公開顯示在你的名片網址裡。</small>}
+          電子郵件
+          <input name="email" type="email" required maxLength={254} autoComplete="username" />
+          {registering && <small className="muted">用來登入，不會公開。</small>}
         </label>
         <label>
           密碼
@@ -43,6 +42,14 @@ export default function LoginPage() {
             autoComplete={registering ? 'new-password' : 'current-password'} />
           {registering && <small className="muted">至少 8 個字。</small>}
         </label>
+        {registering && (
+          <label>
+            名片網址
+            <input name="username" required minLength={3} maxLength={30} autoComplete="off" autoCapitalize="none"
+              pattern="[A-Za-z0-9][A-Za-z0-9\-]*" title="只能使用英文字母、數字和 -" placeholder="例如：xiaoming" />
+            <small className="muted">3 到 30 個英文字母、數字或 -。會公開顯示，名片網址是 {location.origin}/u/你填的文字</small>
+          </label>
+        )}
         {error && <p className="notice bad" role="alert">{error}</p>}
         <button className="primary" disabled={busy}>{registering ? '建立帳號' : '登入'}</button>
       </form>

@@ -31,7 +31,8 @@ def now() -> int:
 
 class User(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
-    username: str = Field(unique=True, index=True)  # 也是名片網址：/u/<username>
+    email: str | None = Field(default=None, unique=True, index=True)  # 登入用，不公開；範例名片沒有
+    username: str = Field(unique=True, index=True)  # 公開的名片網址：/u/<username>
     password_hash: str  # 只存雜湊，永遠不存密碼原文
     role: str = "student"  # student 或 admin
     created_at: int = Field(default_factory=now)

@@ -34,4 +34,4 @@ npm run dev
 
 打開 http://localhost:5173 。後端 API 的測試頁在 http://127.0.0.1:8000/docs 。
 
-第一位管理員：先在網頁註冊，再到 `backend/` 執行 `uv run python manage.py make-admin 帳號`。
+第一位管理員：先在網頁註冊，再到 `backend/` 執行 `uv run python manage.py make-admin 電子郵件`。

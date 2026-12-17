@@ -17,7 +17,7 @@ npm run dev
 |---|---|---|
 | `/` | `src/pages/HomePage.jsx` | 所有公開的名片 |
 | `/login` | `src/pages/LoginPage.jsx` | 登入與註冊 |
-| `/u/帳號` | `src/pages/CardPage.jsx` | 個人名片頁；登入的本人會多出編輯和送審按鈕 |
+| `/u/名片網址` | `src/pages/CardPage.jsx` | 個人名片頁；登入的本人會多出編輯和送審按鈕 |
 | `/admin` | `src/pages/AdminPage.jsx` | 管理員審核 |
 | `/demo` | `src/pages/CardPage.jsx` | 離線範例，聊天是模擬的 |
 

@@ -22,8 +22,8 @@ Ollama 在別台電腦時：`$env:OLLAMA_URL="http://192.168.x.x:11434"`。
 先在網頁上註冊，再執行：
 
 ```powershell
-uv run python manage.py make-admin 帳號
-uv run python manage.py reset-password 帳號
+uv run python manage.py make-admin 電子郵件
+uv run python manage.py reset-password 電子郵件
 ```
 
 ## 檔案
@@ -47,5 +47,6 @@ uv run python manage.py reset-password 帳號
 
 ## 正式上線前
 
+- 目前不會寄驗證信，只檢查電子郵件的格式，所以無法確認信箱是不是本人的。要加上驗證信和「忘記密碼」，需要先準備寄信服務（SMTP）。
 - 使用 https，並設定 `$env:COOKIE_SECURE="1"`。
 - 資料表的欄位有變動時，現有的 `app.db` 不會自動更新，屆時需要加入 Alembic 這類遷移工具。

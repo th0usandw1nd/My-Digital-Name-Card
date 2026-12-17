@@ -28,8 +28,12 @@ def browser():
         yield lambda: TestClient(app)
 
 
+def form(username, /, **changes):
+    return {"email": f"{username}@example.com", "username": username, "password": PASSWORD, "name": "測試學生", **changes}
+
+
 def register(client, username, name="測試學生"):
-    res = client.post("/api/auth/register", json={"username": username, "password": PASSWORD, "name": name})
+    res = client.post("/api/auth/register", json=form(username, name=name))
     assert res.status_code == 201, res.text
     return client
 
@@ -61,9 +65,7 @@ def pending(admin):
 
 def test_register_login_logout(browser):
     a = register(browser(), "ming")
-    assert a.get("/api/auth/me").json() == {"username": "ming", "role": "student"}
-    assert browser().post("/api/auth/register",
-                          json={"username": "MING", "password": PASSWORD, "name": "x"}).status_code == 409
+    assert a.get("/api/auth/me").json() == {"email": "ming@example.com", "username": "ming", "role": "student"}
     token = a.cookies["card_session"]
     a.post("/api/auth/logout")
     assert a.get("/api/auth/me").json() is None
@@ -71,8 +73,8 @@ def test_register_login_logout(browser):
     stolen.cookies.set("card_session", token)
     assert stolen.get("/api/auth/me").json() is None  # 登出後舊的 cookie 也失效
     b = browser()
-    assert b.post("/api/auth/login", json={"username": "ming", "password": "wrong"}).status_code == 401
-    res = b.post("/api/auth/login", json={"username": " Ming ", "password": PASSWORD})
+    assert b.post("/api/auth/login", json={"email": "ming@example.com", "password": "wrong"}).status_code == 401
+    res = b.post("/api/auth/login", json={"email": " Ming@Example.com ", "password": PASSWORD})
     assert res.status_code == 200 and "HttpOnly" in res.headers["set-cookie"]
 
 
@@ -95,13 +97,35 @@ def test_expired_session(browser):
 
 def test_login_attempts_are_limited(browser):
     client = browser()
-    codes = [client.post("/api/auth/login", json={"username": "nobody", "password": "x"}).status_code
+    codes = [client.post("/api/auth/login", json={"email": "nobody@example.com", "password": "x"}).status_code
              for _ in range(11)]
     assert codes == [401] * 10 + [429]
 
 
+def test_registration_rules(browser):
+    register(browser(), "ming")
+    for changes, code in (
+        ({"username": "other", "email": "MING@example.com"}, 409),  # 同一個信箱
+        ({"username": "MING", "email": "other@example.com"}, 409),  # 同一個名片網址
+        ({"email": "not-an-email"}, 422),
+        ({"username": "a/b"}, 422),
+        ({"password": "short"}, 422),
+    ):
+        assert browser().post("/api/auth/register", json=form("new", **changes)).status_code == code, changes
+
+
+def test_email_is_not_public(browser):
+    a, admin, visitor = register(browser(), "ming"), register_admin(browser()), browser()
+    submit(a)
+    card = pending(admin)[0]
+    admin.post(f"/api/admin/cards/{card['id']}/approve", json={"version": card["version"]})
+    for path in ("/api/cards", "/api/cards/ming"):
+        res = visitor.get(path)
+        assert res.status_code == 200 and "小明" in res.text and "@example.com" not in res.text
+
+
 def test_sample_account_cannot_login(browser):
-    assert browser().post("/api/auth/login", json={"username": "linyuchen", "password": "!"}).status_code == 401
+    assert browser().post("/api/auth/login", json={"email": "linyuchen", "password": "!"}).status_code == 401
 
 
 def test_visitor_can_read_but_not_edit(browser):
