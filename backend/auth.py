@@ -1,0 +1,151 @@
+"""註冊、登入、登出，以及「你是誰」「你是不是管理員」的檢查。"""
+
+import hashlib
+import os
+import secrets
+import time
+from typing import Annotated
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from pwdlib import PasswordHash
+from pwdlib.exceptions import UnknownHashError
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, col, delete, select
+
+from cards import new_draft
+from db import Card, LoginSession, User, get_session, now
+
+COOKIE_NAME = "card_session"
+SESSION_SECONDS = 7 * 24 * 3600
+COOKIE_SECURE = os.getenv("COOKIE_SECURE") == "1"  # 正式上線使用 https 時要設成 1
+MAX_FAILURES, FAILURE_WINDOW = 10, 300  # 同一帳號 5 分鐘內最多錯 10 次
+
+passwords = PasswordHash.recommended()  # Argon2
+DUMMY_HASH = passwords.hash(secrets.token_hex())
+failures: dict[str, list[float]] = {}
+
+router = APIRouter(prefix="/api/auth", tags=["登入"])
+DB = Annotated[Session, Depends(get_session)]
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(max_length=30)
+    password: str = Field(max_length=128)
+
+    @field_validator("username")
+    @classmethod
+    def normalize(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class RegisterRequest(LoginRequest):
+    username: str = Field(min_length=3, max_length=30, pattern=r"^[A-Za-z0-9][A-Za-z0-9-]*$")
+    password: str = Field(min_length=8, max_length=128)
+    name: str = Field(min_length=1, max_length=40)
+
+
+def check_origin(request: Request) -> None:
+    """會修改資料的請求，必須來自我們自己的網頁，避免別的網站借用使用者的登入狀態。"""
+    origin = request.headers.get("origin")
+    if request.method in ("GET", "HEAD", "OPTIONS") or not origin:
+        return
+    if urlsplit(origin).netloc != request.headers.get("host"):
+        raise HTTPException(403, "不允許從其他網站送出請求")
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        return passwords.verify(password, stored_hash)
+    except UnknownHashError:
+        return False
+
+
+def optional_user(db: DB, card_session: Annotated[str | None, Cookie()] = None) -> User | None:
+    if not card_session:
+        return None
+    login = db.get(LoginSession, hash_token(card_session))
+    return db.get(User, login.user_id) if login and login.expires_at > now() else None
+
+
+def current_user(user: Annotated[User | None, Depends(optional_user)]) -> User:
+    if user is None:
+        raise HTTPException(401, "請先登入")
+    return user
+
+
+def admin_user(user: Annotated[User, Depends(current_user)]) -> User:
+    if user.role != "admin":
+        raise HTTPException(403, "只有管理員可以使用這個功能")
+    return user
+
+
+def public_user(user: User) -> dict:
+    return {"username": user.username, "role": user.role}
+
+
+def start_session(db: Session, response: Response, user: User) -> dict:
+    token = secrets.token_urlsafe(32)
+    db.exec(delete(LoginSession).where(col(LoginSession.expires_at) <= now()))  # 順便清掉過期的
+    db.add(LoginSession(token_hash=hash_token(token), user_id=user.id, expires_at=now() + SESSION_SECONDS))
+    db.commit()
+    response.set_cookie(
+        COOKIE_NAME, token, max_age=SESSION_SECONDS,
+        httponly=True,  # 網頁上的 JavaScript 讀不到
+        samesite="lax", secure=COOKIE_SECURE,
+    )
+    return public_user(user)
+
+
+@router.post("/register", status_code=201)
+def register(body: RegisterRequest, response: Response, db: DB):
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(422, "請填寫姓名")
+    user = User(username=body.username, password_hash=passwords.hash(body.password))
+    db.add(user)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "這個帳號已經有人使用")
+    db.add(Card(user_id=user.id, draft=new_draft(name)))
+    return start_session(db, response, user)
+
+
+@router.post("/login")
+def login(body: LoginRequest, response: Response, db: DB):
+    cutoff = time.monotonic() - FAILURE_WINDOW
+    for name, times in list(failures.items()):
+        if times[-1] < cutoff:
+            failures.pop(name, None)
+    recent = [t for t in failures.get(body.username, []) if t >= cutoff]
+    if len(recent) >= MAX_FAILURES:
+        raise HTTPException(429, "錯誤次數太多，請 5 分鐘後再試")
+
+    user = db.exec(select(User).where(User.username == body.username)).first()
+    # 帳號不存在時也做一次比對，讓花的時間差不多，外人較難藉此猜出有哪些帳號
+    if not verify_password(body.password, user.password_hash if user else DUMMY_HASH) or user is None:
+        failures[body.username] = [*recent, time.monotonic()]
+        raise HTTPException(401, "帳號或密碼錯誤")
+    failures.pop(body.username, None)
+    return start_session(db, response, user)
+
+
+@router.post("/logout", status_code=204)
+def logout(response: Response, db: DB, card_session: Annotated[str | None, Cookie()] = None):
+    if card_session:
+        db.exec(delete(LoginSession).where(col(LoginSession.token_hash) == hash_token(card_session)))
+        db.commit()
+    response.delete_cookie(COOKIE_NAME)
+
+
+@router.get("/me")
+def me(user: Annotated[User | None, Depends(optional_user)]):
+    """目前登入的人；沒登入時回傳 null。"""
+    return public_user(user) if user else None

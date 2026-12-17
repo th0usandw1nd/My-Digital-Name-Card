@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { streamReply, checkBackend, canCheck, initialStatus, CHECK_INTERVAL } from '../api/chat.js'
-import { card, sampleQuestions } from '../data/card.js'
+import { streamReply, checkBackend, CHECK_INTERVAL } from '../api/chat.js'
 
 const STATUS_LABEL = {
   mock: '模擬模式（未連線至模型服務）',
@@ -10,13 +9,14 @@ const STATUS_LABEL = {
   'no-ollama': '未連線至模型服務，使用模擬',
 }
 
-export default function ChatPanel({ onTopic }) {
+export default function ChatPanel({ card, username, onTopic }) {
+  const canCheck = Boolean(username) // 離線範例沒有 username，不連後端
   const [messages, setMessages] = useState([
     { role: 'assistant', content: `嗨，我是${card.name}的 AI 分身，可以問我專題、學習經歷或未來規劃的相關問題！` },
   ])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState(initialStatus)
+  const [status, setStatus] = useState(canCheck ? 'checking' : 'mock')
   const abortRef = useRef(null)
   const listRef = useRef(null)
 
@@ -40,7 +40,7 @@ export default function ChatPanel({ onTopic }) {
       stopped = true
       clearTimeout(timer)
     }
-  }, [])
+  }, [canCheck])
 
   async function send(text) {
     const message = text.trim()
@@ -55,7 +55,7 @@ export default function ChatPanel({ onTopic }) {
       setMessages((m) => [...m.slice(0, -1), { role: 'assistant', content, ...extra }])
     try {
       const { answer, source } = await streamReply({
-        message, history, status, signal: controller.signal, onToken: (a) => update(a, { pending: true }),
+        card, username, message, history, status, signal: controller.signal, onToken: (a) => update(a, { pending: true }),
       })
       // 有設定後端卻用了模擬回答時，在訊息下方註明，避免和真正的模型回答混淆。
       const fellBack = source === 'mock' && status !== 'mock'
@@ -90,7 +90,7 @@ export default function ChatPanel({ onTopic }) {
 
       <div className="examples">
         <span className="muted">範例問題：</span>
-        {sampleQuestions.map((q) => (
+        {card.sampleQuestions.map((q) => (
           <button key={q} disabled={busy} onClick={() => send(q)}>{q}</button>
         ))}
       </div>
@@ -99,6 +99,7 @@ export default function ChatPanel({ onTopic }) {
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          maxLength={1000}
           placeholder="問問我的專題、學習經歷或未來規劃"
         />
         {busy ? (

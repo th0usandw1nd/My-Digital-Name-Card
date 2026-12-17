@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Html, OrbitControls, Float } from '@react-three/drei'
+import { OrbitControls, Float } from '@react-three/drei'
+import { MathUtils, Vector3 } from 'three'
 
 const COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#ef4444', '#8b5cf6']
 
@@ -28,8 +29,28 @@ function Avatar() {
   )
 }
 
+// 標籤是疊在畫布上的普通 HTML 文字。每一格畫面都把方塊上方的 3D 位置換算成螢幕位置，再移動文字。
+const labelPosition = new Vector3()
+function LabelAnchor({ getLabel }) {
+  const anchor = useRef()
+  useFrame(({ camera, size }) => {
+    const label = getLabel()
+    if (!label) return
+    anchor.current.getWorldPosition(labelPosition)
+    const distance = labelPosition.distanceTo(camera.position)
+    const scale = 2 / (Math.tan(MathUtils.degToRad(camera.fov / 2)) * distance) // 越遠越小
+    labelPosition.project(camera)
+    const x = ((labelPosition.x + 1) / 2) * size.width
+    const y = ((1 - labelPosition.y) / 2) * size.height
+    label.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${scale})`
+    label.style.zIndex = Math.round((1 - labelPosition.z) * 10000)
+    label.style.visibility = 'visible'
+  })
+  return <group ref={anchor} position={[0, 0.62, 0]} />
+}
+
 // 每個名片段落是一個繞著分身的方塊。
-function SectionBlock({ section, index, total, active, onSelect }) {
+function SectionBlock({ section, index, total, active, onSelect, getLabel }) {
   const ref = useRef()
   const [hover, setHover] = useState(false)
   const angle = (index / total) * Math.PI * 2
@@ -56,16 +77,16 @@ function SectionBlock({ section, index, total, active, onSelect }) {
             roughness={0.4}
           />
         </mesh>
-        <Html center distanceFactor={4} position={[0, 0.62, 0]} style={{ pointerEvents: 'none' }}>
-          <div className={`label ${active ? 'on' : ''}`}>{section.title}</div>
-        </Html>
+        <LabelAnchor getLabel={getLabel} />
       </group>
     </Float>
   )
 }
 
 export default function PortfolioScene({ sections, activeId, onSelect }) {
+  const labels = useRef([])
   return (
+    <>
     <Canvas camera={{ position: [0, 2.2, 6], fov: 50 }} dpr={[1, 2]}>
       <color attach="background" args={['#0f172a']} />
       <ambientLight intensity={0.5} />
@@ -74,10 +95,16 @@ export default function PortfolioScene({ sections, activeId, onSelect }) {
       <Avatar />
       {sections.map((s, i) => (
         <SectionBlock key={s.id} section={s} index={i} total={sections.length}
-          active={s.id === activeId} onSelect={onSelect} />
+          active={s.id === activeId} onSelect={onSelect} getLabel={() => labels.current[i]} />
       ))}
       <gridHelper args={[12, 24, '#334155', '#1e293b']} position={[0, -1.6, 0]} />
       <OrbitControls enablePan={false} minDistance={3.5} maxDistance={10} autoRotate autoRotateSpeed={0.5} />
     </Canvas>
+    <div className="labels">
+      {sections.map((s, i) => (
+        <div key={s.id} ref={(el) => { labels.current[i] = el }} className={`label ${s.id === activeId ? 'on' : ''}`}>{s.title}</div>
+      ))}
+    </div>
+    </>
   )
 }

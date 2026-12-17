@@ -1,20 +1,11 @@
-# backend：數位名片聊天後端（FastAPI）
-
-改寫自舊 PHP 版 `chat.php` 的三個 API，回傳格式直接配合 `frontend`。
-
-| chat.php | FastAPI |
-|---|---|
-| `GET  chat.php?rag=load` | `GET  /api/rag` |
-| `POST chat.php?rag=save` | `POST /api/rag`（NDJSON 進度串流） |
-| `POST chat.php?api=1`    | `POST /api/chat`（NDJSON，每行 `{"delta": "..."}`） |
-| （無）                   | `GET  /api/health`（看 Ollama 連不連得到） |
+# backend：數位名片後端（FastAPI）
 
 ## 執行（Windows PowerShell）
 
 ```powershell
 cd backend
-uv sync                      # 第一次：安裝 FastAPI、uvicorn、httpx
-uv run fastapi dev main.py   # 有 Ollama（qwen3:8b、bge-m3 已 pull）
+uv sync
+uv run fastapi dev main.py
 ```
 
 沒有 Ollama 時用假模式（假向量＋假回答，流程全部能跑）：
@@ -23,13 +14,38 @@ uv run fastapi dev main.py   # 有 Ollama（qwen3:8b、bge-m3 已 pull）
 $env:FAKE_OLLAMA="1"; uv run fastapi dev main.py
 ```
 
-打開 http://127.0.0.1:8000/docs 可以直接在瀏覽器裡測試每個 API。
+打開 http://127.0.0.1:8000/docs 可以直接測試每個 API。
+Ollama 在別台電腦時：`$env:OLLAMA_URL="http://192.168.x.x:11434"`。
 
-Ollama 在別台電腦：`$env:OLLAMA_URL="http://192.168.x.x:11434"`。
-RAG 檔案預設讀寫 `backend/data/rag_index.json`，可用 `$env:RAG_FILE` 改。
+## 設定管理員、重設密碼
 
-## 接上 frontend
+先在網頁上註冊，再執行：
 
-1. 把 `frontend/.env.example` 複製成 `frontend/.env`，內容設為 `VITE_CHAT_API=/api/chat`
-2. `frontend/vite.config.js` 的 proxy 已經把 `/api` 轉到 `http://127.0.0.1:8000`，不用再改
-3. 重新 `npm run dev`
+```powershell
+uv run python manage.py make-admin 帳號
+uv run python manage.py reset-password 帳號
+```
+
+## 檔案
+
+| 檔案 | 用途 |
+|---|---|
+| `main.py` | 程式入口、AI 分身聊天與語意檢索 |
+| `db.py` | 資料表：使用者、登入紀錄、名片 |
+| `auth.py` | 註冊、登入、登出、權限檢查 |
+| `cards.py` | 名片的內容格式與長度限制 |
+| `card_routes.py` | 訪客看名片、學生編輯、管理員審核 |
+| `manage.py` | 管理指令 |
+| `tests/` | 自動測試，執行 `uv run pytest` |
+| `data/sample_card.json` | 林宇辰範例，第一次啟動時放入資料庫 |
+| `data/app.db` | 資料庫，第一次啟動時自動建立，**不會放進 Git，請自行備份** |
+
+## 名片的狀態
+
+草稿 → 送審 → 通過（公開）或退回（附原因）。
+已公開的名片再修改時，訪客會繼續看到上次通過的版本，直到新版本通過。
+
+## 正式上線前
+
+- 使用 https，並設定 `$env:COOKIE_SECURE="1"`。
+- 資料表的欄位有變動時，現有的 `app.db` 不會自動更新，屆時需要加入 Alembic 這類遷移工具。

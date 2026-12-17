@@ -1,7 +1,4 @@
-# frontend：學生數位名片 React 展示前端
-
-版面沿用早期 Gradio 原型：左側（4）名片與 3D 學習歷程、右側（6）AI 分身聊天。
-資料來自 林宇辰範例（`src/data/linyuchen.json`）。
+# frontend：數位名片前端（React + Vite）
 
 ## 執行
 
@@ -11,18 +8,26 @@ npm install
 npm run dev
 ```
 
-開啟 http://localhost:5173 。`npm run build` 會輸出到 `dist/`。
+開啟 http://localhost:5173 ，後端也要同時啟動（見 `../backend/README.md`）。
+沒有後端時，可以看離線範例：http://localhost:5173/demo 。
 
-## 聊天：模擬模式與接後端
+## 頁面
 
-- 預設沒有設定 `VITE_CHAT_API`，使用 `src/api/chat.js` 裡的模擬回覆（關鍵字＋字元二元組比對 7 個段落，逐字串流），不需要 Ollama。
-- 之後有後端時，複製 `.env.example` 成 `.env`，設定 `VITE_CHAT_API=/api/chat`（`vite.config.js` 已設定好 proxy），
-  前端會 POST `{ message, history }`，後端回傳純文字串流或 NDJSON（每行 `{"delta": "..."}`）。
-- 架構：瀏覽器 → 自己的後端（驗證、MySQL、RAG）→ Ollama。瀏覽器不直接呼叫 Ollama。
+| 網址 | 檔案 | 用途 |
+|---|---|---|
+| `/` | `src/pages/HomePage.jsx` | 所有公開的名片 |
+| `/login` | `src/pages/LoginPage.jsx` | 登入與註冊 |
+| `/u/帳號` | `src/pages/CardPage.jsx` | 個人名片頁；登入的本人會多出編輯和送審按鈕 |
+| `/admin` | `src/pages/AdminPage.jsx` | 管理員審核 |
+| `/demo` | `src/pages/CardPage.jsx` | 離線範例，聊天是模擬的 |
 
-## 檔案
+## 其他檔案
 
-- `src/api/chat.js`：唯一的聊天入口 `streamReply()`
-- `src/data/card.js`：解析【標題】段落、範例問題
-- `src/components/PortfolioScene.jsx`：three.js（react-three-fiber）場景，7 個段落方塊繞著 AI 分身
+- `src/api/client.js`：呼叫後端的共用函式
+- `src/api/chat.js`：唯一的聊天入口 `streamReply()`，連不上後端時自動改用模擬回覆
+- `src/auth.jsx`：記住現在是誰登入
+- `src/components/CardEditor.jsx`：編輯名片的表單
 - `src/components/CardPanel.jsx`、`ChatPanel.jsx`：左右兩欄
+- `src/components/PortfolioScene.jsx`：three.js 場景，每個段落是一個方塊
+
+前端隱藏按鈕只是為了畫面清楚，真正的權限檢查都在後端。

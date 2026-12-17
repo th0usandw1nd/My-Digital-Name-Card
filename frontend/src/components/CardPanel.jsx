@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { card } from '../data/card.js'
 import PortfolioScene from './PortfolioScene.jsx'
 
-export default function CardPanel({ activeId, onSelect }) {
+export default function CardPanel({ card, activeId, onSelect }) {
   const [tab, setTab] = useState('scene')
   const active = card.sections.find((s) => s.id === activeId) ?? card.sections[0]
 
@@ -12,13 +11,16 @@ export default function CardPanel({ activeId, onSelect }) {
         <div className="avatar">{card.name.slice(0, 1)}</div>
         <div>
           <h1>{card.name}</h1>
-          <p className="muted">{card.school}・{card.goal}</p>
+          <p className="muted">{[card.school, card.goal].filter(Boolean).join('・')}</p>
           <div className="tags">
-            {card.tags.map((t) => <span key={t} className="tag">{t}</span>)}
+            {card.tags.map((t, i) => <span key={i} className="tag">{t}</span>)}
           </div>
         </div>
       </header>
 
+      {!active ? (
+        <p className="empty muted">名片還沒有內容。按「編輯名片」開始填寫。</p>
+      ) : <>
       <nav className="tabs">
         <button className={tab === 'scene' ? 'on' : ''} onClick={() => setTab('scene')}>學習歷程 - 三維視圖</button>
         <button className={tab === 'card' ? 'on' : ''} onClick={() => setTab('card')}>個人名片</button>
@@ -45,6 +47,7 @@ export default function CardPanel({ activeId, onSelect }) {
           ))}
         </div>
       )}
+      </>}
     </div>
   )
 }

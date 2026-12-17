@@ -17,3 +17,7 @@ dist/
 *.log
 .DS_Store
 Thumbs.db
+
+# 資料庫（含帳號資料，不能放進 Git）
+*.db
+*.db-*

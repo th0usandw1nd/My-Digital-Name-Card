@@ -7,8 +7,8 @@
 | 位置 | 用途 |
 |---|---|
 | `frontend/` | 前端：瀏覽器看到的畫面（React + Vite） |
-| `backend/` | 後端：聊天、資料檢索，以後也放登入與權限檢查（Python + FastAPI） |
-| `backend/data/` | 後端讀取的名片資料與語意索引（目前只有林宇辰範例） |
+| `backend/` | 後端：帳號、登入、名片、審核、聊天（Python + FastAPI） |
+| `backend/data/` | 資料庫 `app.db`（自動建立，不進 Git）與林宇辰範例 |
 | `docs/` | 說明文件與討論紀錄 |
 
 資料流向：瀏覽器 → 後端 → Ollama。瀏覽器不會直接連 Ollama。
@@ -34,5 +34,4 @@ npm run dev
 
 打開 http://localhost:5173 。後端 API 的測試頁在 http://127.0.0.1:8000/docs 。
 
-第一次在新電腦執行時，先把 `frontend/.env.example` 複製成 `frontend/.env`，
-並填入 `VITE_CHAT_API=/api/chat`，前端才會使用後端；留空則使用模擬回覆。
+第一位管理員：先在網頁註冊，再到 `backend/` 執行 `uv run python manage.py make-admin 帳號`。
