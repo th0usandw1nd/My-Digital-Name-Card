@@ -1,7 +1,6 @@
 """註冊、登入、登出，以及「你是誰」「你是不是管理員」的檢查。"""
 
 import hashlib
-import os
 import secrets
 import time
 from typing import Annotated
@@ -15,11 +14,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, delete, select
 
 from cards import new_draft
+from config import COOKIE_SECURE
 from db import Card, LoginSession, User, get_session, now
 
 COOKIE_NAME = "card_session"
 SESSION_SECONDS = 7 * 24 * 3600
-COOKIE_SECURE = os.getenv("COOKIE_SECURE") == "1"  # 正式上線使用 https 時要設成 1
 MAX_FAILURES, FAILURE_WINDOW = 10, 300  # 同一帳號 5 分鐘內最多錯 10 次
 
 passwords = PasswordHash.recommended()  # Argon2

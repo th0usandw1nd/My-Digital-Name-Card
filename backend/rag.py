@@ -5,13 +5,11 @@
 
 import hashlib
 import math
-import os
 
 import httpx
 
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
-EMBED_MODEL = os.getenv("EMBED_MODEL", "bge-m3")
-FAKE_OLLAMA = os.getenv("FAKE_OLLAMA") == "1"  # 1 = 不連 Ollama，用假的向量與假的回答
+from config import EMBED_MODEL, FAKE_OLLAMA, OLLAMA_URL
+
 INDEX_MODEL = "fake" if FAKE_OLLAMA else EMBED_MODEL  # 和向量一起存；不同模型的向量不能互相比較
 
 

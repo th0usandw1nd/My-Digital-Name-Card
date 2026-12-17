@@ -6,7 +6,8 @@ import tempfile
 from pathlib import Path
 
 os.environ["DATABASE_URL"] = f"sqlite:///{Path(tempfile.mkdtemp(), 'test.db').as_posix()}"
-os.environ["FAKE_OLLAMA"] = "1"
+# 固定設定，測試結果才不會受 .env 影響
+os.environ.update(FAKE_OLLAMA="1", EMBED_MODEL="bge-m3", COOKIE_SECURE="0")
 
 import pytest
 from fastapi.testclient import TestClient

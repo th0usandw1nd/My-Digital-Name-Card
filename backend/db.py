@@ -5,15 +5,13 @@
 """
 
 import json
-import os
 import time
-from pathlib import Path
 
 from sqlalchemy import JSON, Column, event, inspect, text
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 
-DATA_DIR = Path(__file__).parent / "data"
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{(DATA_DIR / 'app.db').as_posix()}")
+from config import DATA_DIR, DATABASE_URL
+
 IS_SQLITE = DATABASE_URL.startswith("sqlite")
 
 engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False} if IS_SQLITE else {})

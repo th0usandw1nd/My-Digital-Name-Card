@@ -1,14 +1,13 @@
 """數位名片後端（FastAPI）：組合各個功能，並提供 AI 分身聊天。
 
 啟動（在 backend 資料夾）：
-    uv run fastapi dev main.py              # 有 Ollama 時
-    $env:FAKE_OLLAMA="1"; uv run fastapi dev main.py   # 沒有 Ollama（PowerShell）
+    uv run fastapi dev main.py
+Ollama 網址等設定寫在 .env（見 config.py）。
 然後打開 http://127.0.0.1:8000/docs 直接在網頁上試每一個 API。
 """
 
 import asyncio
 import json
-import os
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
@@ -21,10 +20,9 @@ from sqlmodel import Session, col, update
 import auth
 import card_routes
 import rag
+from config import CHAT_MODEL, FAKE_OLLAMA, OLLAMA_URL
 from db import Card, engine, init_db
 
-# ---- 設定（Ollama 網址與向量模型在 rag.py）----------------------------------
-CHAT_MODEL = os.getenv("CHAT_MODEL", "qwen3:8b")
 BASE_PROMPT = "請全程使用台灣繁體中文回答，絕對禁止使用簡體字。"
 
 
@@ -43,7 +41,7 @@ class ChatRequest(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    app.state.ollama = httpx.AsyncClient(base_url=rag.OLLAMA_URL, timeout=120)
+    app.state.ollama = httpx.AsyncClient(base_url=OLLAMA_URL, timeout=120)
     yield  # 伺服器運作期間停在這裡
     await app.state.ollama.aclose()
 
@@ -98,7 +96,7 @@ def ndjson(obj: dict) -> str:
 @app.get("/api/health")
 async def health():
     """確認後端活著，並看 Ollama 連不連得到。"""
-    if rag.FAKE_OLLAMA:
+    if FAKE_OLLAMA:
         return {"backend": "ok", "ollama": "fake mode"}
     try:
         tags = (await app.state.ollama.get("/api/tags", timeout=3)).json()
@@ -119,7 +117,7 @@ async def chat(username: str, body: ChatRequest):
             messages += [m.model_dump() for m in body.history[-8:]]
             messages.append({"role": "user", "content": body.message})
 
-            if rag.FAKE_OLLAMA:
+            if FAKE_OLLAMA:
                 reply = "（假模式，未連 Ollama）系統提示裡檢索到的資料如下：\n" + system.split("【嚴格規則】")[0][-300:]
                 for ch in reply:
                     yield ndjson({"delta": ch})

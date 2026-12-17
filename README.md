@@ -13,14 +13,15 @@
 
 資料流向：瀏覽器 → 後端 → Ollama。瀏覽器不會直接連 Ollama。
 
-## 啟動（Windows PowerShell，開兩個視窗）
+## 啟動（PowerShell 或 cmd，開兩個視窗）
+
+Ollama 網址等設定寫在 `backend/.env`，說明見 `backend/README.md`。
 
 視窗一，後端：
 
 ```powershell
 cd backend
 uv sync
-$env:FAKE_OLLAMA="1"     # 這台電腦沒有 Ollama 時才需要這行
 uv run fastapi dev main.py
 ```
 
@@ -28,7 +29,7 @@ uv run fastapi dev main.py
 
 ```powershell
 cd frontend
-npm install              # 第一次才需要
+npm install
 npm run dev
 ```
 

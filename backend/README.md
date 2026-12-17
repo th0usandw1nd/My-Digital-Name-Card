@@ -1,21 +1,29 @@
 # backend：數位名片後端（FastAPI）
 
-## 執行（Windows PowerShell）
+## 執行
 
-```powershell
+PowerShell 和 cmd 都可以使用：
+
+```
 cd backend
 uv sync
 uv run fastapi dev main.py
 ```
 
-沒有 Ollama 時用假模式（假向量＋假回答，流程全部能跑）：
+打開 http://127.0.0.1:8000/docs 可以直接測試每個 API。
 
-```powershell
-$env:FAKE_OLLAMA="1"; uv run fastapi dev main.py
+## 設定（.env）
+
+設定寫在 `backend/.env`。新電腦上先把 `.env.example` 複製成 `.env`，再打開需要的項目，例如：
+
+```
+OLLAMA_URL=http://192.168.x.x:11434
 ```
 
-打開 http://127.0.0.1:8000/docs 可以直接測試每個 API。
-Ollama 在別台電腦時：`$env:OLLAMA_URL="http://192.168.x.x:11434"`。
+- Ollama 在同一台電腦時，不用設定 `OLLAMA_URL`。
+- 沒有 Ollama 時設定 `FAKE_OLLAMA=1`，會用假向量和假回答，流程全部能跑。
+- 改完要重新啟動後端（按 Ctrl+C 停止，再執行一次）。
+- `.env` 不會進 Git。終端機或 Windows 裡若有同名的環境變數，會優先於 `.env`。
 
 ## 設定管理員、重設密碼
 
@@ -32,6 +40,7 @@ uv run python manage.py reset-password 電子郵件
 |---|---|
 | `main.py` | 程式入口、AI 分身聊天 |
 | `rag.py` | 把名片切段、用 bge-m3 轉成向量、找出最相關的段落 |
+| `config.py` | 讀取 `.env`，集中管理所有設定 |
 | `db.py` | 資料表：使用者、登入紀錄、名片 |
 | `auth.py` | 註冊、登入、登出、權限檢查 |
 | `cards.py` | 名片的內容格式與長度限制 |
@@ -54,10 +63,10 @@ uv run python manage.py reset-password 電子郵件
 4. 訪客提問時，只把問題轉成向量，找出最相關的 3 小段交給 `qwen3:8b` 回答。
 
 儲存時如果 Ollama 沒開，文字仍會存好，向量則在名片公開後第一次有人聊天時補算。
-要換向量模型時設定 `$env:EMBED_MODEL`，舊向量會自動重算。
+要換向量模型時修改 `.env` 的 `EMBED_MODEL`，舊向量會自動重算。
 
 ## 正式上線前
 
 - 目前不會寄驗證信，只檢查電子郵件的格式，所以無法確認信箱是不是本人的。要加上驗證信和「忘記密碼」，需要先準備寄信服務（SMTP）。
-- 使用 https，並設定 `$env:COOKIE_SECURE="1"`。
+- 使用 https，並在 `.env` 設定 `COOKIE_SECURE=1`。
 - 資料表的欄位有變動時，現有的 `app.db` 不會自動更新，屆時需要加入 Alembic 這類遷移工具。
