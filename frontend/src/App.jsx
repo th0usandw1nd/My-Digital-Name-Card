@@ -38,7 +38,7 @@ function TopBar() {
 
   return (
     <header className="topbar">
-      <Link to="/" className="brand">學生數位名片</Link>
+      <Link to="/" className="brand">我的數位名片</Link>
       <nav>
         {error && <span className="error-text">{error}</span>}
         {user?.role === 'admin' && <Link to="/admin">管理名片</Link>}
@@ -65,7 +65,7 @@ export default function App() {
           <Route path="/u/:username" element={<CardPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/demo" element={<DemoPage />} />
-          <Route path="*" element={<main className="page"><h1>找不到這個頁面</h1><Link to="/">回首頁</Link></main>} />
+          <Route path="*" element={<main className="page"><h1>找不到這個頁面！</h1><Link to="/">回首頁</Link></main>} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

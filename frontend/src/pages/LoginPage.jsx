@@ -47,7 +47,7 @@ export default function LoginPage() {
             名片網址
             <input name="username" required minLength={3} maxLength={30} autoComplete="off" autoCapitalize="none"
               pattern="[A-Za-z0-9][A-Za-z0-9\-]*" title="只能使用英文字母、數字和 -" placeholder="例如：xiaoming" />
-            <small className="muted">3 到 30 個英文字母、數字或 -。會公開顯示，名片網址是 {location.origin}/u/你填的文字</small>
+            <small className="muted">3 到 30 個英文字母、數字，可使用 - 連接。</small>
           </label>
         )}
         {error && <p className="notice bad" role="alert">{error}</p>}
