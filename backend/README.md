@@ -1,6 +1,6 @@
-# fastapi-card：數位名片聊天後端（FastAPI）
+# backend：數位名片聊天後端（FastAPI）
 
-把 `htdocs/chat.php` 的三個 API 改寫成 FastAPI，回傳格式直接配合 `react-card`。
+改寫自舊 PHP 版 `chat.php` 的三個 API，回傳格式直接配合 `frontend`。
 
 | chat.php | FastAPI |
 |---|---|
@@ -12,7 +12,7 @@
 ## 執行（Windows PowerShell）
 
 ```powershell
-cd fastapi-card
+cd backend
 uv sync                      # 第一次：安裝 FastAPI、uvicorn、httpx
 uv run fastapi dev main.py   # 有 Ollama（qwen3:8b、bge-m3 已 pull）
 ```
@@ -26,10 +26,10 @@ $env:FAKE_OLLAMA="1"; uv run fastapi dev main.py
 打開 http://127.0.0.1:8000/docs 可以直接在瀏覽器裡測試每個 API。
 
 Ollama 在別台電腦：`$env:OLLAMA_URL="http://192.168.x.x:11434"`。
-RAG 檔案預設讀寫 `../htdocs/rag_index.json`（和 chat.php 共用），可用 `$env:RAG_FILE` 改。
+RAG 檔案預設讀寫 `backend/data/rag_index.json`，可用 `$env:RAG_FILE` 改。
 
-## 接上 react-card
+## 接上 frontend
 
-1. `react-card/.env`：`VITE_CHAT_API=/api/chat`
-2. `react-card/vite.config.js`：打開 `proxy: { '/api': 'http://127.0.0.1:8000' }`
+1. 把 `frontend/.env.example` 複製成 `frontend/.env`，內容設為 `VITE_CHAT_API=/api/chat`
+2. `frontend/vite.config.js` 的 proxy 已經把 `/api` 轉到 `http://127.0.0.1:8000`，不用再改
 3. 重新 `npm run dev`

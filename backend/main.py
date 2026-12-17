@@ -1,6 +1,6 @@
-"""數位名片聊天後端（FastAPI 版）——把 htdocs/chat.php 的三個 API 改寫成 Python。
+"""數位名片聊天後端（FastAPI 版）——改寫自舊 PHP 版 chat.php 的三個 API。
 
-啟動（在 fastapi-card 資料夾）：
+啟動（在 backend 資料夾）：
     uv run fastapi dev main.py              # 有 Ollama 時
     $env:FAKE_OLLAMA="1"; uv run fastapi dev main.py   # 沒有 Ollama（PowerShell）
 然後打開 http://127.0.0.1:8000/docs 直接在網頁上試每一個 API。
@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
 CHAT_MODEL = os.getenv("CHAT_MODEL", "qwen3:8b")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "bge-m3")
-RAG_FILE = Path(os.getenv("RAG_FILE", Path(__file__).parent.parent / "htdocs" / "rag_index.json"))
+RAG_FILE = Path(os.getenv("RAG_FILE", Path(__file__).parent / "data" / "rag_index.json"))
 FAKE_OLLAMA = os.getenv("FAKE_OLLAMA") == "1"  # 1 = 不連 Ollama，用假的向量與假的回答
 BASE_PROMPT = "請全程使用台灣繁體中文回答，絕對禁止使用簡體字。"
 
@@ -38,7 +38,7 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    """和 react-card/src/api/chat.js 送出的 { message, history } 一致。"""
+    """和 frontend/src/api/chat.js 送出的 { message, history } 一致。"""
     message: str = Field(min_length=1, examples=["你做過什麼專題？"])
     history: list[ChatMessage] = []
 
@@ -140,7 +140,7 @@ async def build_system_prompt(question: str) -> str:
 
 
 def ndjson(obj: dict) -> str:
-    """一行一個 JSON（NDJSON），和 chat.php、react-card 用的串流格式相同。"""
+    """一行一個 JSON（NDJSON），和 chat.php、frontend 用的串流格式相同。"""
     return json.dumps(obj, ensure_ascii=False) + "\n"
 
 
@@ -196,7 +196,7 @@ async def rag_save(body: RagSaveRequest):
 @app.post("/api/chat")
 async def chat(body: ChatRequest):
     """= chat.php?api=1：語意檢索 Top 3 → 組 system prompt → 串流 qwen3 的回答。
-    回傳 NDJSON，每行 {"delta": "新的幾個字"}，react-card 的 chat.js 直接看得懂。"""
+    回傳 NDJSON，每行 {"delta": "新的幾個字"}，frontend 的 chat.js 直接看得懂。"""
 
     async def tokens():
         try:
