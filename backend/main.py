@@ -20,6 +20,7 @@ from sqlmodel import Session, col, update
 import auth
 import card_routes
 import rag
+from cards import public_version
 from config import CHAT_MODEL, FAKE_OLLAMA, OLLAMA_URL
 from db import Card, engine, init_db
 
@@ -54,10 +55,10 @@ app.include_router(card_routes.admin)
 
 
 # ---- 組合 AI 分身的提示詞 ----------------------------------------------------
-def load_published(username: str) -> tuple[int, int, dict, dict | None]:
+def load_card(username: str) -> tuple[int, int, dict, dict | None]:
     with Session(engine) as db:
-        card = card_routes.find_published(db, username)
-        return card.id, card.published_version, card.published, card.search_index
+        card = card_routes.find_public(db, username)
+        return card.id, card.version, public_version(card.content), card.search_index
 
 
 async def get_index(card_id: int, version: int, card: dict, index: dict | None) -> dict:
@@ -65,8 +66,8 @@ async def get_index(card_id: int, version: int, card: dict, index: dict | None) 
     if rag.is_current(index):
         return index
     index = await rag.build_index(card)
-    with Session(engine) as db:  # 計算期間若公開了新版本，就不要寫入舊的向量
-        db.exec(update(Card).where(col(Card.id) == card_id, col(Card.published_version) == version)
+    with Session(engine) as db:  # 計算期間若存了新版本，就不要寫入舊的向量
+        db.exec(update(Card).where(col(Card.id) == card_id, col(Card.version) == version)
                 .values(search_index=index))
         db.commit()
     return index
@@ -108,7 +109,7 @@ async def health():
 @app.post("/api/cards/{username}/chat", tags=["訪客"])
 async def chat(username: str, body: ChatRequest):
     """和某位學生的 AI 分身聊天。回傳 NDJSON，每行 {"delta": "新的幾個字"}。"""
-    loaded = load_published(username)  # 找不到時直接回 404
+    loaded = load_card(username)  # 找不到時直接回 404
 
     async def tokens():
         try:

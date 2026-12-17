@@ -41,7 +41,7 @@ function TopBar() {
       <Link to="/" className="brand">學生數位名片</Link>
       <nav>
         {error && <span className="error-text">{error}</span>}
-        {user?.role === 'admin' && <Link to="/admin">審核名片</Link>}
+        {user?.role === 'admin' && <Link to="/admin">管理名片</Link>}
         {user && <Link to={`/u/${user.username}`}>我的名片</Link>}
         {user && <button className="link" onClick={logout}>登出</button>}
         {user === null && <Link to="/login">登入／註冊</Link>}

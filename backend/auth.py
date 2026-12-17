@@ -13,7 +13,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, delete, select
 
-from cards import new_draft
+from cards import new_content
 from config import COOKIE_SECURE
 from db import Card, LoginSession, User, get_session, now
 
@@ -120,7 +120,7 @@ def register(body: RegisterRequest, response: Response, db: DB):
     except IntegrityError:  # 兩個人剛好同時註冊
         db.rollback()
         raise HTTPException(409, "電子郵件或名片網址剛剛被使用了，請再試一次")
-    db.add(Card(user_id=user.id, draft=new_draft(name)))
+    db.add(Card(user_id=user.id, content=new_content(name)))
     return start_session(db, response, user)
 
 

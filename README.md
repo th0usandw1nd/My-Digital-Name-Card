@@ -7,7 +7,7 @@
 | 位置 | 用途 |
 |---|---|
 | `frontend/` | 前端：瀏覽器看到的畫面（React + Vite） |
-| `backend/` | 後端：帳號、登入、名片、審核、聊天（Python + FastAPI） |
+| `backend/` | 後端：帳號、登入、名片、管理、聊天（Python + FastAPI） |
 | `backend/data/` | 資料庫 `app.db`（自動建立，不進 Git）與林宇辰範例 |
 | `docs/` | 說明文件與討論紀錄 |
 

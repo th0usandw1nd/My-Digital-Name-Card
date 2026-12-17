@@ -56,14 +56,10 @@ def content(body="我喜歡寫程式", name="小明"):
             "sections": [{"title": "自我介紹", "body": body}, {"title": "空白段落", "body": " "}]}
 
 
-def submit(client, **kw):
-    assert client.put("/api/me/card", json=content(**kw)).status_code == 200
-    res = client.post("/api/me/card/submit")
+def save(client, **kw):
+    res = client.put("/api/me/card", json=content(**kw))
     assert res.status_code == 200, res.text
-
-
-def pending(admin):
-    return admin.get("/api/admin/cards").json()
+    return res.json()
 
 
 def test_register_login_logout(browser):
@@ -118,12 +114,9 @@ def test_registration_rules(browser):
 
 
 def test_email_is_not_public(browser):
-    a, admin, visitor = register(browser(), "ming"), register_admin(browser()), browser()
-    submit(a)
-    card = pending(admin)[0]
-    admin.post(f"/api/admin/cards/{card['id']}/approve", json={"version": card["version"]})
+    save(register(browser(), "ming"))
     for path in ("/api/cards", "/api/cards/ming"):
-        res = visitor.get(path)
+        res = browser().get(path)
         assert res.status_code == 200 and "小明" in res.text and "@example.com" not in res.text
 
 
@@ -135,7 +128,7 @@ def test_visitor_can_read_but_not_edit(browser):
     visitor = browser()
     assert visitor.get("/api/cards/linyuchen").json()["name"] == "林宇辰"
     assert visitor.put("/api/me/card", json=content()).status_code == 401
-    assert visitor.post("/api/me/card/submit").status_code == 401
+    assert visitor.delete("/api/admin/cards/linyuchen").status_code == 401
     assert visitor.put("/api/cards/linyuchen", json=content()).status_code == 405
     assert visitor.post("/api/rag", json={"text": ""}).status_code == 404  # 舊的無保護網址已移除
 
@@ -147,51 +140,53 @@ def test_student_only_changes_own_card(browser):
     assert b.get("/api/me/card").json()["content"]["name"] == "小美"
 
 
-def test_only_admin_can_review(browser):
-    a = register(browser(), "ming")
-    submit(a)
-    with Session(engine) as db:
-        card_id = db.exec(select(Card.id).join(User).where(User.username == "ming")).one()
-    for client, code in ((a, 403), (browser(), 401)):
-        assert client.get("/api/admin/cards").status_code == code
-        for action in ("approve", "reject", "unpublish"):
-            body = {"version": 2, "note": "x"}
-            assert client.post(f"/api/admin/cards/{card_id}/{action}", json=body).status_code == code
-
-
-def test_review_flow(browser):
-    a, admin, visitor = register(browser(), "ming"), register_admin(browser()), browser()
-    assert a.post("/api/me/card/submit").status_code == 422  # 還沒填內容
-    submit(a)
-    assert visitor.get("/api/cards/ming").status_code == 404  # 審核前訪客看不到
-    card = pending(admin)[0]
-    url = f"/api/admin/cards/{card['id']}"
-    assert admin.post(f"{url}/reject", json={"version": card["version"], "note": "請補充"}).status_code == 204
-    assert a.get("/api/me/card").json()["review_note"] == "請補充"
-
-    assert a.post("/api/me/card/submit").status_code == 200
-    assert admin.post(f"{url}/approve", json={"version": card["version"]}).status_code == 204
-    shown = visitor.get("/api/cards/ming").json()
-    assert [s["title"] for s in shown["sections"]] == ["自我介紹"]  # 空白段落不公開
-
-    a.put("/api/me/card", json=content("新的草稿"))  # 修改後，訪客仍看到通過的版本
-    assert visitor.get("/api/cards/ming").json() == shown
-    assert admin.post(f"{url}/unpublish", json={"note": "下架"}).status_code == 204
+def test_saved_card_is_public_at_once(browser):
+    a, visitor = register(browser(), "ming"), browser()
+    assert visitor.get("/api/cards/ming").status_code == 404  # 剛註冊，還沒有內容
+    assert "ming" not in [c["username"] for c in visitor.get("/api/cards").json()]
+    assert save(a)["is_public"] is True
+    assert [s["title"] for s in visitor.get("/api/cards/ming").json()["sections"]] == ["自我介紹"]  # 空白段落不公開
+    save(a, body="改過的內容")
+    assert visitor.get("/api/cards/ming").json()["sections"][0]["body"] == "改過的內容"
+    assert save(a, body="")["is_public"] is False  # 清空內容後就不公開
     assert visitor.get("/api/cards/ming").status_code == 404
 
 
-def test_admin_cannot_approve_unseen_version(browser):
+def test_only_admin_can_list_and_delete(browser):
+    a, b = register(browser(), "ming"), register(browser(), "mei")
+    save(a)
+    for client, code in ((b, 403), (a, 403), (browser(), 401)):
+        assert client.get("/api/admin/cards").status_code == code
+        assert client.delete("/api/admin/cards/ming").status_code == code
+    assert browser().get("/api/cards/ming").status_code == 200
+
+
+def test_admin_sees_and_deletes_any_card(browser):
     a, admin = register(browser(), "ming"), register_admin(browser())
-    submit(a)
-    seen = pending(admin)[0]
-    submit(a, body="偷偷換掉的內容")
-    url = f"/api/admin/cards/{seen['id']}/approve"
-    assert admin.post(url, json={"version": seen["version"]}).status_code == 409
+    save(a)
+    listed = {c["username"]: c["is_public"] for c in admin.get("/api/admin/cards").json()}
+    assert listed == {"linyuchen": True, "ming": True, "teacher": False}  # 沒有內容的名片也看得到
+
+    assert admin.delete("/api/admin/cards/ming").status_code == 204
+    assert admin.delete("/api/admin/cards/ming").status_code == 404
     assert browser().get("/api/cards/ming").status_code == 404
+    assert browser().post("/api/cards/ming/chat", json={"message": "你好"}).status_code == 404
+
+    mine = a.get("/api/me/card").json()  # 帳號還在，看到空白名片，可以重新填寫
+    assert mine["is_public"] is False and mine["content"]["name"] == ""
+    save(a, body="重新填寫")
+    assert browser().get("/api/cards/ming").json()["sections"][0]["body"] == "重新填寫"
+
+
+def test_deleted_sample_does_not_come_back(browser):
+    admin = register_admin(browser())
+    assert admin.delete("/api/admin/cards/linyuchen").status_code == 204
+    init_db()  # 等於重新啟動後端
+    assert browser().get("/api/cards/linyuchen").status_code == 404
 
 
 def test_chat_uses_the_right_card_and_refreshes(browser):
-    a, admin, visitor = register(browser(), "ming"), register_admin(browser()), browser()
+    a, visitor = register(browser(), "ming"), browser()
 
     def ask():
         res = visitor.post("/api/cards/ming/chat", json={"message": "你會什麼？"})
@@ -199,15 +194,10 @@ def test_chat_uses_the_right_card_and_refreshes(browser):
             return res.status_code
         return "".join(json.loads(line)["delta"] for line in res.text.splitlines())
 
-    def publish(body):
-        submit(a, body=body)
-        card = pending(admin)[0]
-        admin.post(f"/api/admin/cards/{card['id']}/approve", json={"version": card["version"]})
-
     assert ask() == 404
-    publish("第一版內容")
+    save(a, body="第一版內容")
     assert "第一版內容" in ask()
-    publish("第二版內容")
+    save(a, body="第二版內容")
     answer = ask()
     assert "第二版內容" in answer and "第一版內容" not in answer
 
@@ -231,14 +221,8 @@ def embedded(monkeypatch):
 
 
 def test_saving_creates_vectors_and_chat_reuses_them(browser, embedded):
-    a, admin = register(browser(), "ming"), register_admin(browser())
-    submit(a, body="我做過溫室專題")
+    assert save(register(browser(), "ming"), body="我做過溫室專題")["indexed"] is True
     assert embedded == [["【自我介紹】\n我做過溫室專題"]]  # 空白段落不計算
-    assert a.get("/api/me/card").json()["indexed"] is True
-    card = pending(admin)[0]
-    admin.post(f"/api/admin/cards/{card['id']}/approve", json={"version": card["version"]})
-    row = card_row("ming")
-    assert row.search_index == row.draft_index and row.search_index["items"]
 
     embedded.clear()
     browser().post("/api/cards/ming/chat", json={"message": "你好"})
@@ -254,12 +238,12 @@ def test_only_changed_sections_are_embedded_again(browser, embedded):
     embedded.clear()
     a.put("/api/me/card", json=card)
     assert embedded == [["【二】\n新"]]
-    assert [i["text"] for i in card_row("ming").draft_index["items"]] == ["【一】\n不變", "【二】\n新"]
+    assert [i["text"] for i in card_row("ming").search_index["items"]] == ["【一】\n不變", "【二】\n新"]
 
 
 def test_card_is_saved_even_when_ollama_is_down(browser, monkeypatch):
-    a, admin = register(browser(), "ming"), register_admin(browser())
-    a.put("/api/me/card", json=content("舊內容"))
+    a = register(browser(), "ming")
+    save(a, body="舊內容")
 
     async def down(inputs):
         raise rag.EmbeddingError("連不上")
@@ -269,10 +253,7 @@ def test_card_is_saved_even_when_ollama_is_down(browser, monkeypatch):
         res = a.put("/api/me/card", json=content("新內容"))
         assert res.status_code == 200 and res.json()["indexed"] is False
         assert a.get("/api/me/card").json()["content"]["sections"][0]["body"] == "新內容"
-        assert card_row("ming").draft_index is None  # 不能留下舊內容的向量
-        a.post("/api/me/card/submit")
-        card = pending(admin)[0]
-        assert admin.post(f"/api/admin/cards/{card['id']}/approve", json={"version": card["version"]}).status_code == 204
+        assert card_row("ming").search_index is None  # 不能留下舊內容的向量
 
     browser().post("/api/cards/ming/chat", json={"message": "你好"})  # Ollama 恢復後，聊天時自動補算
     assert "新內容" in card_row("ming").search_index["items"][0]["text"]
@@ -300,11 +281,27 @@ def test_ollama_embedding_request(monkeypatch):
         asyncio.run(rag.get_embeddings(["甲"]))
 
 
-def test_old_database_gets_the_new_column(browser):
+def test_old_review_database_is_converted(browser):
+    """有審核功能時的資料庫：保留最後儲存的內容，向量只在符合該內容時保留。"""
+    for name in ("ming", "mei", "hua"):
+        register(browser(), name)
+    old = json.dumps(content("最後儲存的內容"), ensure_ascii=False)
     with engine.begin() as connection:
-        connection.exec_driver_sql("ALTER TABLE card DROP COLUMN draft_index")
+        ids = dict(connection.exec_driver_sql("SELECT username, id FROM user").all())
+        connection.exec_driver_sql("DROP TABLE card")
+        connection.exec_driver_sql("""CREATE TABLE card (
+            id INTEGER NOT NULL PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE REFERENCES user (id), draft JSON NOT NULL,
+            draft_index JSON, version INTEGER NOT NULL, status VARCHAR NOT NULL, review_note VARCHAR NOT NULL,
+            submitted_at INTEGER, updated_at INTEGER NOT NULL, published JSON, published_version INTEGER, search_index JSON)""")
+        insert = "INSERT INTO card VALUES (?, ?, ?, ?, 3, 'pending', '', 1, 100, NULL, ?, ?)"
+        connection.exec_driver_sql(insert, (11, ids["ming"], old, '{"model": "a"}', 2, '{"model": "old"}'))
+        connection.exec_driver_sql(insert, (12, ids["mei"], old, None, 3, '{"model": "b"}'))
+        connection.exec_driver_sql(insert, (13, ids["hua"], old, None, 2, '{"model": "old"}'))
     init_db()
-    assert card_row("linyuchen").published["name"] == "林宇辰"
+    init_db()  # 再執行一次也不會有影響
+    assert [card_row(n).search_index for n in ("ming", "mei", "hua")] == [{"model": "a"}, {"model": "b"}, None]
+    row = card_row("ming")
+    assert (row.id, row.version, row.updated_at) == (11, 3, 100) and row.content["sections"][0]["body"] == "最後儲存的內容"
 
 
 def test_other_sites_cannot_send_changes(browser):

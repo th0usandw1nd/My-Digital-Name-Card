@@ -6,7 +6,7 @@ const MAX_SECTIONS = 12
 let nextKey = 0
 const newKey = () => (nextKey += 1)
 
-export default function CardEditor({ content, pending, onSave, onCancel }) {
+export default function CardEditor({ content, onSave, onCancel }) {
   const [form, setForm] = useState({
     ...content,
     tags: content.tags.join('、'),
@@ -39,7 +39,7 @@ export default function CardEditor({ content, pending, onSave, onCancel }) {
 
   return (
     <form className="panel form editor" onSubmit={submit}>
-      {pending && <p className="notice">這張名片正在審核。儲存修改後會收回成草稿，需要重新送審。</p>}
+      <p className="notice">儲存後會直接公開，所有訪客都看得到。</p>
       <label>姓名<input value={form.name} onChange={set('name')} required maxLength={40} /></label>
       <label>學校與年級<input value={form.school} onChange={set('school')} maxLength={80} placeholder="例如：建華高中 三年級 數理組" /></label>
       <label>目標<input value={form.goal} onChange={set('goal')} maxLength={80} placeholder="例如：目標：資訊工程學系" /></label>
@@ -69,7 +69,7 @@ export default function CardEditor({ content, pending, onSave, onCancel }) {
       <div className="editor-foot">
         {error && <p className="notice bad" role="alert">{error}</p>}
         <button type="button" onClick={onCancel} disabled={busy}>取消</button>
-        <button className="primary" disabled={busy}>{busy ? '儲存中…' : '儲存草稿'}</button>
+        <button className="primary" disabled={busy}>{busy ? '儲存中…' : '儲存'}</button>
       </div>
     </form>
   )

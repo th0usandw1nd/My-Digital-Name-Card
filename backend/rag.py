@@ -1,6 +1,6 @@
 """RAG：把名片切段、轉成向量，再找出和問題最相關的段落。
 
-儲存名片時計算向量（見 card_routes.py 的 save_mine），審核通過後 AI 分身就用這些向量檢索。
+儲存名片時計算向量（見 card_routes.py 的 save_mine），AI 分身就用這些向量檢索。
 """
 
 import hashlib
@@ -59,9 +59,9 @@ def is_current(index: dict | None) -> bool:
     return index is not None and index["model"] == INDEX_MODEL
 
 
-async def build_index(card: dict, *old_indexes: dict | None) -> dict:
+async def build_index(card: dict, old_index: dict | None = None) -> dict:
     """回傳 {"model", "items": [{"text", "vec"}]}。文字沒變的段落沿用舊向量，不重算。"""
-    known = {it["text"]: it["vec"] for index in old_indexes if is_current(index) for it in index["items"]}
+    known = {it["text"]: it["vec"] for it in old_index["items"]} if is_current(old_index) else {}
     chunks = chunk_card(card)
     missing = [t for t in dict.fromkeys(chunks) if t not in known]
     if missing:

@@ -26,15 +26,16 @@ class CardContent(BaseModel):
     sections: list[Section] = Field(max_length=12)
 
 
-def new_draft(name: str) -> dict:
+def new_content(name: str) -> dict:
     sections = [Section(title=t, body="") for t in SECTION_TITLES]
     return CardContent(name=name, sections=sections).model_dump()
 
 
-def for_publishing(draft: dict) -> dict:
-    """公開版本：拿掉還沒填內容的段落。"""
+def public_version(content: dict) -> dict | None:
+    """訪客看到的內容：拿掉沒填的段落。還沒填姓名或任何段落時回傳 None，代表不公開。"""
+    name = content["name"].strip()
     sections = [
         {"title": s["title"].strip() or "其他", "body": s["body"].strip()}
-        for s in draft["sections"] if s["body"].strip()
+        for s in content["sections"] if s["body"].strip()
     ]
-    return {**draft, "name": draft["name"].strip(), "sections": sections}
+    return {**content, "name": name, "sections": sections} if name and sections else None

@@ -1,37 +1,26 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { api } from '../api/client.js'
 import { useAuth } from '../auth.jsx'
 
 export default function AdminPage() {
   const { user } = useAuth()
-  const [view, setView] = useState('pending')
-
   if (user === undefined) return <main className="page muted">載入中…</main>
   if (user?.role !== 'admin') return <main className="page"><p className="notice bad">只有管理員可以使用這個頁面。</p></main>
-
-  return (
-    <main className="page">
-      <h1>審核名片</h1>
-      <nav className="tabs">
-        <button className={view === 'pending' ? 'on' : ''} onClick={() => setView('pending')}>待審核</button>
-        <button className={view === 'public' ? 'on' : ''} onClick={() => setView('public')}>已公開</button>
-      </nav>
-      <ReviewList key={view} view={view} />
-    </main>
-  )
+  return <CardList />
 }
 
-function ReviewList({ view }) {
+function CardList() {
   const [cards, setCards] = useState(null)
   const [error, setError] = useState('')
 
-  const load = () => api(`/admin/cards?view=${view}`).then(setCards, (err) => setError(err.message))
+  const load = () => api('/admin/cards').then(setCards, (err) => setError(err.message))
   useEffect(() => { load() }, [])
 
-  async function act(card, action, note) {
+  async function remove(username) {
     setError('')
     try {
-      await api(`/admin/cards/${card.id}/${action}`, { method: 'POST', body: { version: card.version, note } })
+      await api(`/admin/cards/${encodeURIComponent(username)}`, { method: 'DELETE' })
     } catch (err) {
       setError(err.message)
     }
@@ -39,49 +28,50 @@ function ReviewList({ view }) {
   }
 
   return (
-    <>
+    <main className="page">
+      <h1>管理名片{cards && `（${cards.length}）`}</h1>
       {error && <p className="notice bad" role="alert">{error}</p>}
       {cards?.length === 0 && <p className="muted">目前沒有名片。</p>}
-      {cards?.map((c) => <ReviewItem key={`${c.id}-${c.version}`} card={c} view={view} onAction={act} />)}
-    </>
+      {cards?.map((c) => <CardItem key={c.username} card={c} onDelete={remove} />)}
+    </main>
   )
 }
 
-function ReviewItem({ card, view, onAction }) {
-  const [note, setNote] = useState('')
+function CardItem({ card, onDelete }) {
+  const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
-  const { content } = card
+  const { content, username } = card
+  const sections = content.sections.filter((s) => s.body.trim())
 
-  async function run(action) {
+  async function confirmDelete() {
     setBusy(true)
-    await onAction(card, action, note.trim())
+    await onDelete(username)
     setBusy(false)
+    setConfirming(false)
   }
 
   return (
-    <article className="review">
-      <h2>{content.name} <span className="muted">@{card.username}</span></h2>
+    <article className="admin-card">
+      <h2>{content.name || '（未填姓名）'} <span className="muted">@{username}</span></h2>
       <p className="muted">
-        {[content.school, content.goal].filter(Boolean).join('・')}
-        {view === 'pending' && card.is_public && '（修改已公開的名片）'}
+        {card.is_public ? <Link to={`/u/${username}`}>查看名片頁</Link> : '還沒有內容，訪客看不到'}
+        ・最後更新：{new Date(card.updated_at * 1000).toLocaleString('zh-TW')}
       </p>
-      <div className="tags">{content.tags.map((t, i) => <span key={i} className="tag">{t}</span>)}</div>
-      <details open={view === 'pending'}>
-        <summary>名片內容（{content.sections.length} 段）</summary>
-        {content.sections.map((s, i) => <section key={i}><h3>{s.title}</h3><p>{s.body}</p></section>)}
-      </details>
-      <label>
-        {view === 'pending' ? '退回原因（退回時必填）' : '下架原因（必填）'}
-        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
-      </label>
+      {sections.length > 0 && (
+        <details>
+          <summary>名片內容（{sections.length} 段）</summary>
+          {sections.map((s, i) => <section key={i}><h3>{s.title}</h3><p>{s.body}</p></section>)}
+        </details>
+      )}
       <div className="actions">
-        {view === 'pending' ? (
+        {confirming ? (
           <>
-            <button disabled={busy || !note.trim()} onClick={() => run('reject')}>退回</button>
-            <button className="primary" disabled={busy} onClick={() => run('approve')}>通過並公開</button>
+            <span>確定刪除「{content.name || username}」的名片？無法復原。</span>
+            <button disabled={busy} onClick={() => setConfirming(false)}>取消</button>
+            <button className="danger" disabled={busy} onClick={confirmDelete}>確定刪除</button>
           </>
         ) : (
-          <button disabled={busy || !note.trim()} onClick={() => run('unpublish')}>下架</button>
+          <button onClick={() => setConfirming(true)}>刪除名片</button>
         )}
       </div>
     </article>

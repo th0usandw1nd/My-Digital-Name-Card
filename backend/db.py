@@ -7,7 +7,8 @@
 import json
 import time
 
-from sqlalchemy import JSON, Column, event, inspect, text
+from sqlalchemy import JSON, Column, event, inspect
+from sqlalchemy.schema import CreateTable
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 
 from config import DATA_DIR, DATABASE_URL
@@ -44,19 +45,13 @@ class LoginSession(SQLModel, table=True):
 
 
 class Card(SQLModel, table=True):
-    """一位使用者一張名片。draft 是學生正在編輯的版本，published 是審核通過、訪客看到的版本。"""
+    """一位使用者最多一張名片，儲存後直接公開。"""
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id", unique=True)
-    draft: dict = Field(sa_column=Column(JSON, nullable=False))
-    draft_index: dict | None = Field(default=None, sa_column=Column(JSON(none_as_null=True)))  # 草稿的向量
-    version: int = 1  # 每次儲存加 1，避免管理員核准到自己沒看過的內容
-    status: str = "draft"  # draft 草稿、pending 待審核、approved 已通過、rejected 已退回
-    review_note: str = ""
-    submitted_at: int | None = None
+    content: dict = Field(sa_column=Column(JSON, nullable=False))
+    version: int = 1  # 每次儲存加 1，用來避免把舊內容的向量寫到新內容上
     updated_at: int = Field(default_factory=now)
-    published: dict | None = Field(default=None, sa_column=Column(JSON(none_as_null=True)))
-    published_version: int | None = None
-    search_index: dict | None = Field(default=None, sa_column=Column(JSON(none_as_null=True)))  # 公開版本的向量，聊天檢索用
+    search_index: dict | None = Field(default=None, sa_column=Column(JSON(none_as_null=True)))  # 向量，聊天檢索用
 
 
 def get_session():
@@ -64,13 +59,36 @@ def get_session():
         yield session
 
 
+def convert_reviewed_cards() -> None:
+    """把有審核功能時的 card 資料表轉成新格式，保留每張名片最後一次儲存的內容。"""
+    tables = inspect(engine)
+    if not tables.has_table("card") or "draft" not in {c["name"] for c in tables.get_columns("card")}:
+        return
+    connection = engine.raw_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("BEGIN")  # 全部成功才會寫入，中途失敗就維持原樣
+        cursor.execute("ALTER TABLE card RENAME TO card_old")
+        cursor.execute(str(CreateTable(Card.__table__).compile(engine)))
+        cursor.execute("""
+            INSERT INTO card (id, user_id, content, version, updated_at, search_index)
+            SELECT id, user_id, draft, version, updated_at,
+                   CASE WHEN draft_index IS NOT NULL THEN draft_index
+                        WHEN version = published_version THEN search_index END
+            FROM card_old""")
+        cursor.execute("DROP TABLE card_old")
+        connection.commit()
+    except BaseException:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 def init_db() -> None:
     """建立還不存在的資料表，並放入林宇辰範例名片。"""
+    convert_reviewed_cards()
     SQLModel.metadata.create_all(engine)
-    # 舊的 app.db 沒有 draft_index 欄位，補上即可，原本的資料不受影響
-    if "draft_index" not in {c["name"] for c in inspect(engine).get_columns("card")}:
-        with engine.begin() as connection:
-            connection.execute(text("ALTER TABLE card ADD COLUMN draft_index JSON"))
     with Session(engine) as session:
         if session.exec(select(User).where(User.username == "linyuchen")).first():
             return
@@ -78,5 +96,5 @@ def init_db() -> None:
         user = User(username="linyuchen", password_hash="!")  # "!" 不是有效雜湊，所以這個帳號無法登入
         session.add(user)
         session.flush()
-        session.add(Card(user_id=user.id, draft=sample, status="approved", published=sample, published_version=1))
+        session.add(Card(user_id=user.id, content=sample))
         session.commit()

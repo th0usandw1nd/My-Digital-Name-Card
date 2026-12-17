@@ -107,6 +107,7 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .actions button, .form button { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line);
   background: var(--panel); color: var(--text); cursor: pointer; white-space: nowrap; }
 .actions button.primary, .form button.primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.actions button.danger { background: #b91c1c; border-color: #b91c1c; color: #fff; }
 .actions button:disabled, .form button:disabled { opacity: .5; cursor: default; }
 .notice { padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); font-size: 14px; }
 .notice.bad { background: var(--mock-bg); color: var(--mock-text); }
@@ -115,20 +116,20 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .page.narrow { max-width: 420px; }
 .page h1 { font-size: 24px; margin-bottom: 16px; }
 .form { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
-.form label, .review label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-.form input, .form textarea, .review input { font: inherit; width: 100%; padding: 9px 12px; border-radius: 10px;
+.form label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.form input, .form textarea { font: inherit; width: 100%; padding: 9px 12px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--panel); color: var(--text); }
 .form textarea { resize: vertical; line-height: 1.7; }
 
-/* 首頁與審核 */
+/* 首頁與管理頁 */
 .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .card-item { display: flex; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 14px;
   background: var(--panel); color: var(--text); text-decoration: none; }
 .card-item:hover { border-color: var(--accent); }
-.card-item h2, .review h2 { font-size: 18px; }
-.review { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel);
+.card-item h2, .admin-card h2 { font-size: 18px; }
+.admin-card { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel);
   display: flex; flex-direction: column; gap: 12px; }
-.review h3 { font-size: 15px; margin: 12px 0 4px; color: var(--accent); }
+.admin-card h3 { font-size: 15px; margin: 12px 0 4px; color: var(--accent); }
 
 /* 名片頁 */
 .card-page { display: flex; flex-direction: column; height: calc(100vh - 56px); }
@@ -137,7 +138,7 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .owner-bar .notice { margin-top: 6px; }
 .empty { padding: 24px; }
 .panel.empty { justify-content: center; text-align: center; }
-.section-detail p, .card-text p, .review section p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.section-detail p, .card-text p, .admin-card section p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .panel.editor { overflow: auto; padding: 18px 18px 0; margin: 0; flex-wrap: nowrap; }
 .editor > * { flex: none; }
 .editor h2 { font-size: 16px; }

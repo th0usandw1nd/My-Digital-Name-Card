@@ -21,7 +21,7 @@ function CardLayout({ card, chatCard, username, top, left }) {
           {chatCard ? (
             <ChatPanel card={chatCard} username={username} onTopic={setActiveId} />
           ) : (
-            <div className="panel empty"><p className="muted">名片通過審核並公開後，訪客就能在這裡和你的 AI 分身聊天。</p></div>
+            <div className="panel empty"><p className="muted">名片公開後，訪客就能在這裡和你的 AI 分身聊天。</p></div>
           )}
         </section>
       </div>
@@ -63,83 +63,45 @@ function VisitorCard({ username }) {
   return <CardLayout card={card} chatCard={card} username={username} />
 }
 
-// ---- 自己的頁面：看到最新草稿，可以編輯和送審 --------------------------------
-const STATUS_TEXT = {
-  draft: '草稿，尚未送審',
-  pending: '審核中',
-  approved: '已通過審核',
-  rejected: '已退回，請修改後重新送審',
-}
-
+// ---- 自己的頁面：可以編輯，儲存後直接公開 ----------------------------------
 function MyCard({ username }) {
   const { setUser } = useAuth()
   const [mine, setMine] = useState(null)
-  const [published, setPublished] = useState(null)
   const [editing, setEditing] = useState(false)
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  function handleError(err) {
-    if (err.status === 401) setUser(null) // 登入過期
-    setError(err.message)
-  }
-
   useEffect(() => {
-    async function load() {
-      const data = await api('/me/card')
-      if (data.is_public) setPublished(prepareCard(await api(`/cards/${username}`)))
-      setMine(data)
-    }
-    load().catch(handleError)
-  }, [username])
+    api('/me/card').then(setMine, (err) => {
+      if (err.status === 401) setUser(null) // 登入過期
+      setError(err.message)
+    })
+  }, [])
 
-  const draft = useMemo(() => mine && prepareCard(mine.content), [mine])
+  const card = useMemo(() => mine && prepareCard(mine.content), [mine])
 
   if (!mine) return error ? <Message text={error} /> : <main className="page muted">載入中…</main>
 
+  // 儲存失敗時，錯誤訊息由 CardEditor 顯示，並留在編輯畫面
   async function save(content) {
     setMine(await api('/me/card', { method: 'PUT', body: content }))
     setEditing(false)
-    setError('')
   }
 
-  async function submit() {
-    setBusy(true)
-    try {
-      setMine(await api('/me/card/submit', { method: 'POST' }))
-      setError('')
-    } catch (err) {
-      handleError(err)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const canSubmit = mine.status === 'draft' || mine.status === 'rejected'
   const top = (
     <div className="owner-bar">
       <div>
-        <strong>{STATUS_TEXT[mine.status]}</strong>
+        <strong>{mine.is_public ? '已公開' : '尚未公開'}</strong>
         <span className="muted">
-          {!mine.is_public && '　訪客還看不到這張名片。'}
-          {!mine.indexed && draft.sections.length > 0 && '　AI 分身的資料還沒整理好（模型服務未連線），不影響送審，之後會自動補上。'}
-          {mine.is_public && mine.status !== 'approved' && '　訪客看到的是上次通過審核的版本。'}
+          {!mine.is_public && '　填寫姓名和至少一個段落後，訪客就看得到。'}
+          {mine.is_public && !mine.indexed && '　AI 分身的資料還沒整理好，有人聊天或你下次儲存時會自動補上。'}
         </span>
-        {mine.review_note && <p className="notice bad">管理員的意見：{mine.review_note}</p>}
-        {error && <p className="notice bad" role="alert">{error}</p>}
       </div>
-      {!editing && (
-        <div className="actions">
-          <button onClick={() => setEditing(true)}>編輯名片</button>
-          {canSubmit && <button className="primary" disabled={busy} onClick={submit}>送出審核</button>}
-        </div>
-      )}
+      {!editing && <div className="actions"><button className="primary" onClick={() => setEditing(true)}>編輯名片</button></div>}
     </div>
   )
 
   return (
-    <CardLayout card={draft} chatCard={published} username={username} top={top}
-      left={editing && <CardEditor content={mine.content} pending={mine.status === 'pending'}
-        onSave={save} onCancel={() => setEditing(false)} />} />
+    <CardLayout card={card} chatCard={mine.is_public && card} username={username} top={top}
+      left={editing && <CardEditor content={mine.content} onSave={save} onCancel={() => setEditing(false)} />} />
   )
 }
