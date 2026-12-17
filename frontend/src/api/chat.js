@@ -24,14 +24,14 @@ export async function checkBackend() {
   }
 }
 
-class BackendDownError extends Error {}
+class BackendDownError extends Error {} // 這次無法由模型回答
 
 export async function streamReply({ status, ...options }) {
   if (status === 'online' || status === 'checking') {
     try {
       return { answer: await backendReply(options), source: 'backend' }
     } catch (err) {
-      // 只有「根本沒連上後端」才改用模擬；停止回覆和後端回報的錯誤照常往外丟。
+      // 沒連上後端，或模型一個字都還沒回答就失敗時，改用模擬；停止回覆和回答到一半的錯誤照常往外丟。
       if (!(err instanceof BackendDownError)) throw err
     }
   }
@@ -76,7 +76,11 @@ async function backendReply({ username, message, history, signal, onToken }) {
     for (const line of lines) {
       if (!line.trim()) continue
       const chunk = JSON.parse(line)
-      if (chunk.error) throw new Error(chunk.error)
+      if (chunk.error) {
+        if (answer) throw new Error(chunk.error)
+        console.warn(chunk.error) // 原因留在瀏覽器的主控台，方便開發時查看
+        throw new BackendDownError(chunk.error)
+      }
       answer += chunk.delta ?? chunk.message?.content ?? ''
       onToken?.(answer)
     }
@@ -119,7 +123,18 @@ function pickSection(card, message) {
   return bestScore >= 2 ? best : null
 }
 
+// 忽略空白、標點和大小寫，讓自己打字問同一題的人也能得到設定好的答案
+const normalize = (text) => text.toLowerCase().replace(/[\s\p{P}]/gu, '')
+
+function presetAnswer(card, message) {
+  const asked = normalize(message)
+  return card.questions?.find((q) => q.answer && normalize(q.question) === asked)?.answer
+}
+
+// 依序嘗試：學生設定的模擬回答 → 內容最相關的段落原文 → 「還沒寫到」
 function composeAnswer(card, message, history) {
+  const preset = presetAnswer(card, message)
+  if (preset) return preset
   let section = pickSection(card, message)
   // 追問（「那」「後來」「這個」）時沿用上一題的主題，模仿 Gradio 版的追問處理。
   if (!section && /^(那|所以|接著|後來|為什麼|怎麼)|這個|那個|剛才/.test(message)) {

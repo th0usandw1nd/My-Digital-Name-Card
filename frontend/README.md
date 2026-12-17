@@ -29,7 +29,7 @@ npm run dev
 - `src/api/avatar.js`：上傳前把圖片裁成 256×256
 - `src/data/card.js`：整理名片內容、產生預設的範例問題
 - `src/api/client.js`：呼叫後端的共用函式
-- `src/api/chat.js`：唯一的聊天入口 `streamReply()`，連不上後端時自動改用模擬回覆
+- `src/api/chat.js`：唯一的聊天入口 `streamReply()`，沒連上模型時自動改用模擬回覆（先用學生設定的答案，再找最相關的段落）
 - `src/auth.jsx`：記住現在是誰登入
 - `src/components/CardEditor.jsx`：編輯名片的表單
 - `src/components/CardPanel.jsx`、`ChatPanel.jsx`：左右兩欄

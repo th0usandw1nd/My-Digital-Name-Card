@@ -13,7 +13,7 @@ export default function CardEditor({ content, onSave, onCancel }) {
     tags: content.tags.join('、'),
     sections: content.sections.map((s) => ({ ...s, key: newKey() })),
     // 固定顯示 4 格，沒填的格子儲存時會去掉
-    questions: Array.from({ length: MAX_QUESTIONS }, (_, i) => content.questions?.[i] ?? ''),
+    questions: Array.from({ length: MAX_QUESTIONS }, (_, i) => content.questions?.[i] ?? { question: '', answer: '' }),
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -23,11 +23,19 @@ export default function CardEditor({ content, onSave, onCancel }) {
   const setSection = (key, field, value) =>
     setSections(form.sections.map((s) => (s.key === key ? { ...s, [field]: value } : s)))
 
+  const setQuestion = (index, field, value) =>
+    setForm({ ...form, questions: form.questions.map((q, i) => (i === index ? { ...q, [field]: value } : q)) })
+
   async function submit(event) {
     event.preventDefault()
     const tags = form.tags.split(/[、,，\n]/).map((t) => t.trim()).filter(Boolean)
     if (tags.length > 12 || tags.some((t) => t.length > 30)) {
       setError('標籤最多 12 個，每個最多 30 個字')
+      return
+    }
+    const orphan = form.questions.findIndex((q) => q.answer.trim() && !q.question.trim())
+    if (orphan >= 0) {
+      setError(`範例問題 ${orphan + 1} 填了模擬回答，但還沒填問題`)
       return
     }
     setBusy(true)
@@ -37,7 +45,7 @@ export default function CardEditor({ content, onSave, onCancel }) {
         ...form,
         tags,
         sections: form.sections.map(({ title, body }) => ({ title, body })),
-        questions: form.questions.map((q) => q.trim()).filter(Boolean),
+        questions: form.questions.filter((q) => q.question.trim()),
       })
     } catch (err) {
       setError(err.message) // 儲存失敗時留在編輯畫面，內容不會不見
@@ -75,11 +83,18 @@ export default function CardEditor({ content, onSave, onCancel }) {
       )}
 
       <h2>範例問題</h2>
-      <p className="muted">顯示在聊天框上方，訪客點一下就能提問，最多 {MAX_QUESTIONS} 題。全部留空時，會用段落標題自動產生。</p>
+      <p className="muted">
+        顯示在聊天框上方，訪客點一下就能提問，最多 {MAX_QUESTIONS} 題。全部留空時，會用段落標題自動產生。
+        模擬回答只在沒有連上模型時使用；連上模型時，由 AI 分身依照名片內容回答。
+      </p>
       {form.questions.map((q, i) => (
-        <input key={i} aria-label={`範例問題 ${i + 1}`} value={q} maxLength={100}
-          placeholder={i === 0 ? '例如：你在專題裡負責什麼？' : ''}
-          onChange={(e) => setForm({ ...form, questions: form.questions.map((x, j) => (j === i ? e.target.value : x)) })} />
+        <fieldset key={i}>
+          <input aria-label={`範例問題 ${i + 1}`} value={q.question} maxLength={100}
+            placeholder={`問題 ${i + 1}，例如：你在專題裡負責什麼？`}
+            onChange={(e) => setQuestion(i, 'question', e.target.value)} />
+          <textarea aria-label={`範例問題 ${i + 1} 的模擬回答`} rows={2} value={q.answer} maxLength={1000}
+            placeholder="模擬回答（可不填）" onChange={(e) => setQuestion(i, 'answer', e.target.value)} />
+        </fieldset>
       ))}
 
       <div className="editor-foot">

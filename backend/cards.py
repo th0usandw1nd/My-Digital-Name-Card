@@ -11,12 +11,17 @@ SECTION_TITLES = [
 
 Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 
-Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
 class Section(BaseModel):
     title: str = Field(max_length=60)
     body: str = Field(max_length=3000)
+
+
+class SampleQuestion(BaseModel):
+    """範例問題。answer 是沒有連上模型時顯示的模擬回答，可以不填；連上模型時由 AI 分身回答。"""
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    answer: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
 
 
 class CardContent(BaseModel):
@@ -26,7 +31,7 @@ class CardContent(BaseModel):
     goal: str = Field(default="", max_length=80)
     tags: list[Tag] = Field(default=[], max_length=12)
     sections: list[Section] = Field(max_length=12)
-    questions: list[Question] = Field(default=[], max_length=4)  # 範例問題，沒填時前端用段落標題產生
+    questions: list[SampleQuestion] = Field(default=[], max_length=4)  # 沒填時前端用段落標題產生
 
 
 def new_content(name: str) -> dict:

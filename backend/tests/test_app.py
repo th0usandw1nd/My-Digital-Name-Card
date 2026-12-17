@@ -256,9 +256,11 @@ def test_sample_questions(browser):
     def put(questions):
         return a.put("/api/me/card", json={**content(), "questions": questions})
 
-    assert put([" 你最喜歡哪個專題？ ", "你會什麼？"]).status_code == 200
-    assert visitor.get("/api/cards/ming").json()["questions"] == ["你最喜歡哪個專題？", "你會什麼？"]
-    for bad in ([""], ["字" * 101], ["問"] * 5):
+    assert put([{"question": " 你最喜歡哪個專題？ ", "answer": " 溫室。 "}, {"question": "你會什麼？"}]).status_code == 200
+    assert visitor.get("/api/cards/ming").json()["questions"] == [
+        {"question": "你最喜歡哪個專題？", "answer": "溫室。"}, {"question": "你會什麼？", "answer": ""}]
+    for bad in ([{"question": "", "answer": "有答案沒問題"}], [{"question": "字" * 101}],
+                [{"question": "問", "answer": "字" * 1001}], [{"question": "問"}] * 5):
         assert put(bad).status_code == 422
 
 

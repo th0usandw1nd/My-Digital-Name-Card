@@ -20,7 +20,7 @@ function parseSections(raw) {
 export function prepareCard(content) {
   const sections = content.sections.filter((s) => s.body.trim()).map((s, id) => ({ ...s, id }))
   const questions = content.questions?.length
-    ? content.questions
+    ? content.questions.map((q) => q.question)
     : ['請介紹你自己。', ...sections.slice(1, 4).map((s) => `可以多說說「${s.title}」嗎？`)]
   // Set 會去掉重複的問題（例如兩個段落的標題相同）
   return { ...content, sections, sampleQuestions: [...new Set(questions)] }
