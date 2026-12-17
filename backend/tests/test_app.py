@@ -113,6 +113,28 @@ def test_registration_rules(browser):
         assert browser().post("/api/auth/register", json=form("new", **changes)).status_code == code, changes
 
 
+def test_change_username(browser):
+    a, b, visitor = register(browser(), "ming"), register(browser(), "mei"), browser()
+    save(a)
+
+    def rename(client, username):
+        return client.put("/api/auth/username", json={"username": username})
+
+    assert rename(visitor, "new-name").status_code == 401
+    for taken in ("mei", "MEI", "linyuchen"):
+        assert rename(a, taken).status_code == 409
+    for bad in ("ab", "a/b", "-abc", "中文網址", "a" * 31):
+        assert rename(a, bad).status_code == 422
+    assert a.get("/api/auth/me").json()["username"] == "ming"  # 失敗時維持原樣
+
+    assert rename(a, "ming").status_code == 200  # 沒有改變也不算錯誤
+    assert rename(a, "New-Name").json()["username"] == "new-name"
+    assert visitor.get("/api/cards/new-name").json()["name"] == "小明"
+    assert visitor.get("/api/cards/ming").status_code == 404
+    assert a.get("/api/me/card").json()["content"]["name"] == "小明"  # 不用重新登入，名片還在
+    assert rename(b, "ming").status_code == 200  # 舊網址可以給別人使用
+
+
 def test_email_is_not_public(browser):
     save(register(browser(), "ming"))
     for path in ("/api/cards", "/api/cards/ming"):

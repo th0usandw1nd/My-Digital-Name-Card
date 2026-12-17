@@ -42,7 +42,7 @@ uv run python manage.py reset-password 電子郵件
 | `rag.py` | 把名片切段、用 bge-m3 轉成向量、找出最相關的段落 |
 | `config.py` | 讀取 `.env`，集中管理所有設定 |
 | `db.py` | 資料表：使用者、登入紀錄、名片、頭像 |
-| `auth.py` | 註冊、登入、登出、權限檢查 |
+| `auth.py` | 註冊、登入、登出、修改名片網址、權限檢查 |
 | `cards.py` | 名片的內容格式與長度限制 |
 | `card_routes.py` | 訪客看名片、學生編輯、管理員查看和刪除 |
 | `avatars.py` | 頭像的上傳、更換、移除與顯示（圖片存在資料庫裡） |

@@ -4,6 +4,7 @@ import { toAvatar } from '../api/avatar.js'
 import { api } from '../api/client.js'
 import { useAuth } from '../auth.jsx'
 import Avatar from '../components/Avatar.jsx'
+import UsernameInput from '../components/UsernameInput.jsx'
 
 export default function ProfilePage() {
   const { user, setUser } = useAuth()
@@ -59,8 +60,52 @@ export default function ProfilePage() {
         <dt>電子郵件</dt>
         <dd>{user.email}<small className="muted">用來登入，不會公開。</small></dd>
         <dt>名片網址</dt>
-        <dd><Link to={`/u/${user.username}`}>/u/{user.username}</Link></dd>
+        <dd><UsernameField /></dd>
       </dl>
     </main>
+  )
+}
+
+// 名片網址：平常顯示連結，按「修改」後變成輸入框
+function UsernameField() {
+  const { user, setUser } = useAuth()
+  const [editing, setEditing] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function submit(event) {
+    event.preventDefault()
+    const body = Object.fromEntries(new FormData(event.currentTarget))
+    setBusy(true)
+    setError('')
+    try {
+      setUser(await api('/auth/username', { method: 'PUT', body }))
+      setEditing(false)
+    } catch (err) {
+      if (err.status === 401) setUser(null) // 登入過期
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!editing) {
+    return (
+      <span className="username">
+        <Link to={`/u/${user.username}`}>/u/{user.username}</Link>
+        <button className="link" onClick={() => { setError(''); setEditing(true) }}>修改</button>
+      </span>
+    )
+  }
+  return (
+    <form className="form" onSubmit={submit}>
+      <UsernameInput aria-label="名片網址" defaultValue={user.username} autoFocus />
+      <small className="muted">3 到 30 個英文字母、數字，可使用 - 連接。修改後舊網址會失效，之前分享的連結需要重新提供。</small>
+      {error && <p className="notice bad" role="alert">{error}</p>}
+      <div className="actions">
+        <button type="button" disabled={busy} onClick={() => setEditing(false)}>取消</button>
+        <button className="primary" disabled={busy}>{busy ? '儲存中…' : '儲存'}</button>
+      </div>
+    </form>
   )
 }

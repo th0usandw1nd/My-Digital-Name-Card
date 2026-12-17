@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigate } from 'react-router'
 import { api } from '../api/client.js'
 import { useAuth } from '../auth.jsx'
+import UsernameInput from '../components/UsernameInput.jsx'
 
 export default function LoginPage() {
   const { user, setUser } = useAuth()
@@ -45,8 +46,7 @@ export default function LoginPage() {
         {registering && (
           <label>
             名片網址
-            <input name="username" required minLength={3} maxLength={30} autoComplete="off" autoCapitalize="none"
-              pattern="[A-Za-z0-9][A-Za-z0-9\-]*" title="只能使用英文字母、數字和 -" placeholder="例如：xiaoming" />
+            <UsernameInput />
             <small className="muted">3 到 30 個英文字母、數字，可使用 - 連接。</small>
           </label>
         )}

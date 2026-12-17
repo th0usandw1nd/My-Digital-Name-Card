@@ -1,4 +1,4 @@
-"""註冊、登入、登出，以及「你是誰」「你是不是管理員」的檢查。"""
+"""註冊、登入、登出、修改名片網址，以及「你是誰」「你是不是管理員」的檢查。"""
 
 import hashlib
 import secrets
@@ -39,9 +39,12 @@ class LoginRequest(BaseModel):
         return value.strip().lower()  # 大小寫視為同一個信箱
 
 
-class RegisterRequest(LoginRequest):
-    email: EmailStr = Field(max_length=254)
+class UsernameRequest(BaseModel):
     username: str = Field(min_length=3, max_length=30, pattern=r"^[A-Za-z0-9][A-Za-z0-9-]*$")
+
+
+class RegisterRequest(LoginRequest, UsernameRequest):
+    email: EmailStr = Field(max_length=254)
     password: str = Field(min_length=8, max_length=128)
     name: str = Field(min_length=1, max_length=40)
 
@@ -151,6 +154,19 @@ def logout(response: Response, db: DB, card_session: Annotated[str | None, Cooki
         db.exec(delete(LoginSession).where(col(LoginSession.token_hash) == hash_token(card_session)))
         db.commit()
     response.delete_cookie(COOKIE_NAME)
+
+
+@router.put("/username")
+def change_username(body: UsernameRequest, user: Annotated[User, Depends(current_user)], db: DB):
+    """修改自己的名片網址。舊網址會立刻失效，之後別人也可以使用。"""
+    user.username = body.username.lower()
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "這個名片網址已經有人使用，請換一個")
+    return account_view(db, user)
 
 
 @router.get("/me")
