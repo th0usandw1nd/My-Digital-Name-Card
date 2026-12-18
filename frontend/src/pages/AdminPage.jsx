@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client.js'
+import { imageUrl } from '../api/media.js'
 import { useAuth } from '../auth.jsx'
 
 export default function AdminPage() {
@@ -59,14 +60,21 @@ function CardItem({ card, onDelete }) {
       </p>
       {sections.length > 0 && (
         <details>
-          <summary>名片內容（{sections.length} 段）</summary>
-          {sections.map((s, i) => <section key={i}><h3>{s.title}</h3><p>{s.body}</p></section>)}
+          <summary>展品（{sections.length} 件）</summary>
+          {sections.map((s, i) => (
+            <section key={i}>
+              <h3>{s.title}</h3>
+              {s.image && <img className="media-preview" src={imageUrl(s.image)} alt="" loading="lazy" />}
+              {s.video && <p><a href={`https://www.youtube.com/watch?v=${s.video}`} target="_blank" rel="noreferrer">YouTube 影片</a></p>}
+              <p>{s.body}</p>
+            </section>
+          ))}
         </details>
       )}
       <div className="actions">
         {confirming ? (
           <>
-            <span>確定刪除「{content.name || username}」的名片和頭像？無法復原。</span>
+            <span>確定刪除「{content.name || username}」的名片、頭像和展品圖片？無法復原。</span>
             <button disabled={busy} onClick={() => setConfirming(false)}>取消</button>
             <button className="danger" disabled={busy} onClick={confirmDelete}>確定刪除</button>
           </>

@@ -7,15 +7,16 @@ import CardPanel from '../components/CardPanel.jsx'
 import ChatPanel from '../components/ChatPanel.jsx'
 import { demoCard, prepareCard } from '../data/card.js'
 
-// 左邊名片、右邊聊天。訪客頁、自己的頁面和離線範例共用。
-function CardLayout({ card, chatCard, username, top, left }) {
-  const [activeId, setActiveId] = useState(0)
+// 左邊 3D 展廳、右邊聊天。訪客頁、自己的頁面和離線範例共用。
+// activeId 是正在看的展品；點展台或 AI 分身提到某件展品時會改變，null 代表沒有選。
+function CardLayout({ card, chatCard, username, top, left, emptyHint }) {
+  const [activeId, setActiveId] = useState(null)
   return (
     <div className="card-page">
       {top}
       <div className="layout">
         <section className="col col-left">
-          {left || <CardPanel card={card} activeId={activeId} onSelect={setActiveId} />}
+          {left || <CardPanel card={card} activeId={activeId} onSelect={setActiveId} emptyHint={emptyHint} />}
         </section>
         <section className="col col-right">
           {chatCard ? (
@@ -92,7 +93,7 @@ function MyCard({ username }) {
       <div>
         <strong>{mine.is_public ? '已公開' : '尚未公開'}</strong>
         <span className="muted">
-          {!mine.is_public && '　填寫姓名和至少一個段落後，訪客就看得到。'}
+          {!mine.is_public && '　按「編輯名片」填好基本資料並儲存後，訪客就看得到。'}
           {mine.is_public && !mine.indexed && '　AI 分身的資料還沒整理好，有人聊天或你下次儲存時會自動補上。'}
         </span>
       </div>
@@ -102,6 +103,7 @@ function MyCard({ username }) {
 
   return (
     <CardLayout card={card} chatCard={mine.is_public && card} username={username} top={top}
+      emptyHint="還沒有展品。按「編輯名片」新增展品。"
       left={editing && <CardEditor content={mine.content} onSave={save} onCancel={() => setEditing(false)} />} />
   )
 }

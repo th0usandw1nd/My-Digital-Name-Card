@@ -1,4 +1,4 @@
-"""RAG：把名片切段、轉成向量，再找出和問題最相關的段落。
+"""RAG：把展品說明切段、轉成向量，再找出和問題最相關的片段。
 
 儲存名片時計算向量（見 card_routes.py 的 save_mine），AI 分身就用這些向量檢索。
 """
@@ -11,6 +11,8 @@ import httpx
 from config import EMBED_MODEL, FAKE_OLLAMA, OLLAMA_URL
 
 INDEX_MODEL = "fake" if FAKE_OLLAMA else EMBED_MODEL  # 和向量一起存；不同模型的向量不能互相比較
+# 問題和最相關片段的相似度高於這個值，才算是在問那件展品，前端會把鏡頭移過去
+TOPIC_MIN_SCORE = 0.0 if FAKE_OLLAMA else 0.5
 
 
 class EmbeddingError(Exception):
@@ -18,7 +20,7 @@ class EmbeddingError(Exception):
 
 
 def chunk_card(card: dict, size: int = 350, overlap: int = 60) -> list[str]:
-    """太長的段落切成幾塊，每一塊都保留標題。"""
+    """把每件展品的說明切成幾塊（太長時），每一塊都保留展品標題。"""
     chunks = []
     for section in card["sections"]:
         body = section["body"]
@@ -60,7 +62,7 @@ def is_current(index: dict | None) -> bool:
 
 
 async def build_index(card: dict, old_index: dict | None = None) -> dict:
-    """回傳 {"model", "items": [{"text", "vec"}]}。文字沒變的段落沿用舊向量，不重算。"""
+    """回傳 {"model", "items": [{"text", "vec"}]}。文字沒變的片段沿用舊向量，不重算。"""
     known = {it["text"]: it["vec"] for it in old_index["items"]} if is_current(old_index) else {}
     chunks = chunk_card(card)
     missing = [t for t in dict.fromkeys(chunks) if t not in known]
@@ -75,7 +77,10 @@ def cosine_sim(a: list[float], b: list[float]) -> float:
     return dot / (na * nb) if na and nb else 0.0
 
 
-async def search(question: str, index: dict, top: int = 3) -> list[str]:
+async def search(question: str, index: dict, top: int = 3) -> list[tuple[float, str]]:
+    """回傳最相關的幾個片段：[(相似度, 文字), ...]，最相關的在前面。"""
+    if not index["items"]:  # 還沒有任何展品
+        return []
     q_vec = (await get_embeddings([question]))[0]
-    items = sorted(index["items"], key=lambda it: cosine_sim(q_vec, it["vec"]), reverse=True)
-    return [it["text"] for it in items[:top]]
+    scored = [(cosine_sim(q_vec, it["vec"]), it["text"]) for it in index["items"]]
+    return sorted(scored, key=lambda hit: hit[0], reverse=True)[:top]

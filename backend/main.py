@@ -19,6 +19,7 @@ from sqlmodel import Session, col, update
 
 import auth
 import avatars
+import images
 import card_routes
 import rag
 from cards import public_version
@@ -54,6 +55,7 @@ app.include_router(card_routes.public)
 app.include_router(card_routes.mine)
 app.include_router(card_routes.admin)
 app.include_router(avatars.router)
+app.include_router(images.router)
 
 
 # ---- 組合 AI 分身的提示詞 ----------------------------------------------------
@@ -75,11 +77,22 @@ async def get_index(card_id: int, version: int, card: dict, index: dict | None) 
     return index
 
 
-async def build_system_prompt(question: str, loaded: tuple) -> str:
+def find_topic(card: dict, hits: list[tuple[float, str]]) -> str | None:
+    """最相關的片段來自哪一件展品。不夠相關（例如閒聊）時回傳 None。"""
+    if not hits or hits[0][0] <= rag.TOPIC_MIN_SCORE:
+        return None
+    text = hits[0][1]
+    return next((s["title"] for s in card["sections"] if text.startswith(f"【{s['title']}】\n")), None)
+
+
+async def build_system_prompt(question: str, loaded: tuple) -> tuple[str, str | None]:
+    """回傳 (系統提示, 問題最相關的展品標題)。"""
     card = loaded[2]
-    top = await rag.search(question, await get_index(*loaded))
-    refs = "\n\n".join(f"【片段 {i + 1}】\n{text}" for i, text in enumerate(top))
-    profile = "；".join(filter(None, [card["name"], card["school"], card["goal"], "、".join(card["tags"])]))
+    hits = await rag.search(question, await get_index(*loaded))
+    refs = "\n\n".join(f"【片段 {i + 1}】\n{text}" for i, (_, text) in enumerate(hits)) or "（目前沒有展品）"
+    exhibits = "、".join(s["title"] for s in card["sections"])
+    profile = "；".join(filter(None, [card["name"], card["school"], card["goal"], "、".join(card["tags"]),
+                                      exhibits and f"展品：{exhibits}"]))
     return (
         f"{BASE_PROMPT}\n\n你現在代表這位資料本人，以第一人稱回應來訪者的提問。\n"
         f"本人基本資料：{profile}\n"
@@ -91,7 +104,7 @@ async def build_system_prompt(question: str, loaded: tuple) -> str:
         "5. 資料說完就結束，不要加上總結或感想，回答短一點沒有關係。\n"
         "6. 若問到上方資料沒有寫的事（例如某項技能、成績或私人生活），不要猜測「會」或「不會」、「有」或「沒有」，"
         "只回答：「這部分目前沒有記錄在我的資料中，歡迎之後直接向我本人詢問！」"
-    )
+    ), find_topic(card, hits)
 
 
 def ndjson(obj: dict) -> str:
@@ -114,12 +127,17 @@ async def health():
 
 @app.post("/api/cards/{username}/chat", tags=["訪客"])
 async def chat(username: str, body: ChatRequest):
-    """和某位學生的 AI 分身聊天。回傳 NDJSON，每行 {"delta": "新的幾個字"}。"""
+    """和某位學生的 AI 分身聊天。回傳 NDJSON，每行 {"delta": "新的幾個字"}。
+
+    問題和某件展品有關時，第一行是 {"topic": "展品標題"}，前端會把鏡頭移到那件展品。
+    """
     loaded = load_card(username)  # 找不到時直接回 404
 
     async def tokens():
         try:
-            system = await build_system_prompt(body.message, loaded)
+            system, topic = await build_system_prompt(body.message, loaded)
+            if topic:
+                yield ndjson({"topic": topic})  # 前端收到後，把鏡頭移到這件展品
             messages = [{"role": "system", "content": system}]
             messages += [m.model_dump() for m in body.history[-8:]]
             messages.append({"role": "user", "content": body.message})

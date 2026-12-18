@@ -1,6 +1,6 @@
 """頭像：本人上傳、更換、移除，訪客在公開的名片上看得到。
 
-前端會先把圖片裁成 256×256 的 JPEG 再上傳（frontend/src/api/avatar.js），
+前端會先把圖片裁成 256×256 的 JPEG 再上傳（frontend/src/api/media.js），
 所以照片裡的拍攝地點等資訊不會被送出來，這裡也只需要接受一種格式。
 """
 
@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from auth import DB, account_view, current_user
 from card_routes import find_public
 from db import Avatar, User
+from images import read_jpeg
 
 MAX_BYTES = 200_000
 
@@ -39,15 +40,9 @@ def read_my_avatar(user: Me, db: DB):
 
 @router.put("/api/me/avatar")
 async def save_my_avatar(request: Request, user: Me, db: DB):
-    image = bytearray()
-    async for part in request.stream():
-        image += part
-        if len(image) > MAX_BYTES:
-            raise HTTPException(413, "圖片太大了")
-    if not image.startswith(b"\xff\xd8\xff"):  # JPEG 檔案固定的開頭
-        raise HTTPException(415, "頭像必須是 JPEG 圖片")
+    image = await read_jpeg(request, MAX_BYTES)
     avatar = db.get(Avatar, user.id) or Avatar(user_id=user.id, image=b"", version="")
-    avatar.image = bytes(image)
+    avatar.image = image
     avatar.version = hashlib.sha256(image).hexdigest()[:12]
     db.add(avatar)
     db.commit()

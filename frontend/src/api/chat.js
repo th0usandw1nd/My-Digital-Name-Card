@@ -1,5 +1,6 @@
 // 唯一的聊天入口。介面固定為：
-//   streamReply({ card, username, message, history, status, signal, onToken }) => Promise<{ answer, source }>
+//   streamReply({ card, username, message, history, status, signal, onToken, onTopic }) => Promise<{ answer, source }>
+//   onTopic(展品標題)：後端判斷問題和某件展品有關時呼叫，畫面會移到那件展品。
 //   source 是 'backend' 或 'mock'，代表這則回答實際上由誰產生。
 // 有 username 時向後端的 /api/cards/<username>/chat 提問，連不上時自動退回模擬；
 // 沒有 username（離線範例）時固定使用模擬。瀏覽器不直接連 Ollama。
@@ -40,7 +41,8 @@ export async function streamReply({ status, ...options }) {
 
 // ---- 後端版本 --------------------------------------------------------------
 // 預期後端接收 { message, history }，以純文字或 NDJSON（每行 {"delta": "..."}）串流回傳。
-async function backendReply({ username, message, history, signal, onToken }) {
+// NDJSON 的第一行可能是 {"topic": "展品標題"}，代表問題和那件展品有關。
+async function backendReply({ username, message, history, signal, onToken, onTopic }) {
   let response
   try {
     response = await fetch(`/api/cards/${encodeURIComponent(username)}/chat`, {
@@ -81,6 +83,10 @@ async function backendReply({ username, message, history, signal, onToken }) {
         console.warn(chunk.error) // 原因留在瀏覽器的主控台，方便開發時查看
         throw new BackendDownError(chunk.error)
       }
+      if (chunk.topic) {
+        onTopic?.(chunk.topic)
+        continue
+      }
       answer += chunk.delta ?? chunk.message?.content ?? ''
       onToken?.(answer)
     }
@@ -89,7 +95,7 @@ async function backendReply({ username, message, history, signal, onToken }) {
 }
 
 // ---- 模擬版本（不需要 Ollama）---------------------------------------------
-// 只適用於離線範例（林宇辰）的段落順序
+// 只適用於離線範例（林宇辰）的展品順序
 const KEYWORDS = {
   0: ['介紹', '你是誰', '自己', '個性', '興趣', '特質', '名字'],
   1: ['成績', '能力', 'apcs', '多益', '英文', '程式語言', '自學', '專業'],
@@ -131,7 +137,7 @@ function presetAnswer(card, message) {
   return card.questions?.find((q) => q.answer && normalize(q.question) === asked)?.answer
 }
 
-// 依序嘗試：學生設定的模擬回答 → 內容最相關的段落原文 → 「還沒寫到」
+// 依序嘗試：學生設定的模擬回答 → 內容最相關的展品說明原文 → 「還沒寫到」
 function composeAnswer(card, message, history) {
   const preset = presetAnswer(card, message)
   if (preset) return preset

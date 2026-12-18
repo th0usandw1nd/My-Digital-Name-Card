@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { toAvatar } from '../api/avatar.js'
+import { toAvatar } from '../api/media.js'
 import { api } from '../api/client.js'
 import { useAuth } from '../auth.jsx'
 import Avatar from '../components/Avatar.jsx'

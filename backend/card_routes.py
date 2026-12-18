@@ -8,12 +8,12 @@ import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlmodel import col, select, update
+from sqlmodel import col, delete, select, update
 
 import rag
 from auth import DB, admin_user, current_user
 from cards import CardContent, new_content, public_version
-from db import Avatar, Card, User, now
+from db import Avatar, Card, ExhibitImage, User, now
 
 log = logging.getLogger("uvicorn.error")
 
@@ -74,9 +74,19 @@ def read_mine(card: MyCard):
     return owner_view(card)
 
 
+def keep_used_images(db: DB, user_id: int, content: CardContent) -> None:
+    """確認展品用的圖片都是本人上傳的，並刪掉已經沒有展品使用的圖片。"""
+    used = {s.image for s in content.sections if s.image}
+    owned = set(db.exec(select(ExhibitImage.id).where(ExhibitImage.user_id == user_id)))
+    if used - owned:
+        raise HTTPException(400, "找不到展品的圖片，請重新上傳")
+    db.exec(delete(ExhibitImage).where(col(ExhibitImage.user_id) == user_id, col(ExhibitImage.id).not_in(used)))
+
+
 @mine.put("/card")
 async def save_mine(body: CardContent, card: MyCard, db: DB):
-    """儲存名片並用 bge-m3 轉成向量。儲存後訪客馬上看得到新內容。"""
+    """儲存名片並用 bge-m3 把展品說明轉成向量。儲存後訪客馬上看得到新內容。"""
+    keep_used_images(db, card.user_id, body)
     old_index = card.search_index
     card.content = body.model_dump()
     card.search_index = None
@@ -114,11 +124,12 @@ def list_all_cards(db: DB):
 
 @admin.delete("/cards/{username}", status_code=204)
 def delete_card(username: str, db: DB):
-    """永久刪除名片、向量和頭像。帳號會保留，學生可以重新填寫。"""
+    """永久刪除名片、向量、頭像和展品圖片。帳號會保留，學生可以重新填寫。"""
     card = db.exec(select(Card).join(User).where(User.username == username.lower())).first()
     if card is None:
         raise HTTPException(404, "這張名片已經不存在")
     if avatar := db.get(Avatar, card.user_id):
         db.delete(avatar)
+    db.exec(delete(ExhibitImage).where(col(ExhibitImage.user_id) == card.user_id))
     db.delete(card)
     db.commit()

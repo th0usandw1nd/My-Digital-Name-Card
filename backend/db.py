@@ -1,4 +1,4 @@
-"""資料庫：四張資料表（使用者、登入紀錄、名片、頭像）。
+"""資料庫：五張資料表（使用者、登入紀錄、名片、頭像、展品圖片）。
 
 使用 SQLite：整個資料庫就是 data/app.db 這一個檔案，不用安裝伺服器。
 以後要換 PostgreSQL，主要改 DATABASE_URL，其他程式大多不用動。
@@ -61,6 +61,13 @@ class Avatar(SQLModel, table=True):
     version: str  # 圖片的雜湊，放在網址後面，換頭像時瀏覽器才會重新下載
 
 
+class ExhibitImage(SQLModel, table=True):
+    """展品圖片。id 是隨機產生的，也是網址的一部分（/api/images/{id}），別人猜不到。"""
+    id: str = Field(primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    image: bytes
+
+
 def get_session():
     with Session(engine) as session:
         yield session
@@ -92,10 +99,23 @@ def convert_reviewed_cards() -> None:
         connection.close()
 
 
+def remove_empty_sections() -> None:
+    """段落改成展品後，每件展品的說明都必填。拿掉舊名片裡沒填說明的段落，學生編輯時才不會卡住。"""
+    with Session(engine) as session:
+        for card in session.exec(select(Card)):
+            sections = card.content.get("sections", [])
+            kept = [{**s, "title": s["title"].strip() or "其他"} for s in sections if s["body"].strip()]
+            if kept != sections:
+                card.content = {**card.content, "sections": kept}  # 換成新的 dict，資料庫才知道有改
+                session.add(card)
+        session.commit()
+
+
 def init_db() -> None:
     """建立還不存在的資料表，並放入林宇辰範例名片。"""
     convert_reviewed_cards()
     SQLModel.metadata.create_all(engine)
+    remove_empty_sections()
     with Session(engine) as session:
         if session.exec(select(User).where(User.username == "linyuchen")).first():
             return

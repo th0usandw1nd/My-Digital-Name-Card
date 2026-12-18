@@ -42,6 +42,11 @@ export default function ChatPanel({ card, username, onTopic }) {
     }
   }, [canCheck])
 
+  function showExhibit(title) {
+    const exhibit = card.sections.find((s) => s.title === title)
+    if (exhibit) onTopic(exhibit.id)
+  }
+
   async function send(text) {
     const message = text.trim()
     if (!message || busy) return
@@ -55,14 +60,18 @@ export default function ChatPanel({ card, username, onTopic }) {
       setMessages((m) => [...m.slice(0, -1), { role: 'assistant', content, ...extra }])
     try {
       const { answer, source } = await streamReply({
-        card, username, message, history, status, signal: controller.signal, onToken: (a) => update(a, { pending: true }),
+        card, username, message, history, status, signal: controller.signal,
+        onToken: (a) => update(a, { pending: true }),
+        onTopic: showExhibit, // AI 分身回答前，先把鏡頭移到問題相關的展品
       })
       // 有設定後端卻用了模擬回答時，在訊息下方註明，避免和真正的模型回答混淆。
       const fellBack = source === 'mock' && status !== 'mock'
       update(answer, { simulated: fellBack })
       if (fellBack && canCheck) checkBackend().then(setStatus)
-      const topic = card.sections.find((s) => answer.includes(`「${s.title}」`))
-      if (topic) onTopic(topic.id)
+      if (source === 'mock') { // 模擬回答會寫「（關於「展品標題」）」
+        const topic = card.sections.find((s) => answer.includes(`「${s.title}」`))
+        if (topic) onTopic(topic.id)
+      }
     } catch (err) {
       if (err.name === 'AbortError') update('（已停止回覆）')
       else update(`發生錯誤：${err.message}`, { error: true })

@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, SQLModel, select
 
 import auth
-from db import Card, LoginSession, User, engine, init_db
+from db import Card, ExhibitImage, LoginSession, User, engine, init_db
 import rag
 from main import app
 from rag import chunk_card
@@ -51,9 +51,9 @@ def register_admin(client):
     return client
 
 
-def content(body="我喜歡寫程式", name="小明"):
-    return {"name": name, "school": "", "goal": "", "tags": ["Python"],
-            "sections": [{"title": "自我介紹", "body": body}, {"title": "空白段落", "body": " "}]}
+def content(body="我喜歡寫程式", name="小明", **changes):
+    return {"name": name, "school": "建華高中", "goal": "資訊工程學系", "tags": ["Python"],
+            "sections": [{"title": "自我介紹", "body": body}], **changes}
 
 
 def save(client, **kw):
@@ -167,11 +167,45 @@ def test_saved_card_is_public_at_once(browser):
     assert visitor.get("/api/cards/ming").status_code == 404  # 剛註冊，還沒有內容
     assert "ming" not in [c["username"] for c in visitor.get("/api/cards").json()]
     assert save(a)["is_public"] is True
-    assert [s["title"] for s in visitor.get("/api/cards/ming").json()["sections"]] == ["自我介紹"]  # 空白段落不公開
+    assert visitor.get("/api/cards/ming").json()["sections"] == [
+        {"title": "自我介紹", "body": "我喜歡寫程式", "image": None, "video": None}]
     save(a, body="改過的內容")
     assert visitor.get("/api/cards/ming").json()["sections"][0]["body"] == "改過的內容"
-    assert save(a, body="")["is_public"] is False  # 清空內容後就不公開
-    assert visitor.get("/api/cards/ming").status_code == 404
+    assert save(a, sections=[])["is_public"] is True  # 只填基本資料、沒有展品也可以公開
+    assert visitor.get("/api/cards/ming").json()["sections"] == []
+
+
+def test_card_rules(browser):
+    a = register(browser(), "ming")
+    exhibit = {"title": "專題", "body": "說明"}
+    for bad in (content(name=" "), content(school=""), content(goal=None),
+                content(sections=[{"title": "專題", "body": " "}]),  # 展品說明必填
+                content(sections=[{"title": "", "body": "說明"}]),
+                content(sections=[{"title": "字" * 41, "body": "說明"}]),
+                content(sections=[exhibit] * 9),  # 最多 8 件
+                content(sections=[{**exhibit, "image": "../../etc/passwd"}])):
+        assert a.put("/api/me/card", json=bad).status_code == 422, bad
+    assert a.put("/api/me/card", json=content(sections=[exhibit] * 8)).status_code == 200
+
+
+@pytest.mark.parametrize("link", [
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s", "youtube.com/watch?v=dQw4w9WgXcQ",
+    "https://youtu.be/dQw4w9WgXcQ?si=abc", "https://m.youtube.com/shorts/dQw4w9WgXcQ",
+    "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", " dQw4w9WgXcQ "])
+def test_youtube_links(browser, link):
+    a = register(browser(), "ming")
+    save(a, sections=[{"title": "影片", "body": "說明", "video": link}])
+    assert browser().get("/api/cards/ming").json()["sections"][0]["video"] == "dQw4w9WgXcQ"
+
+
+def test_only_youtube_links_are_accepted(browser):
+    a = register(browser(), "ming")
+    for link in ("https://evil.example/watch?v=dQw4w9WgXcQ", "https://youtu.be/short", "javascript:alert(1)",
+                 "https://www.youtube.com/watch?v=dQw4w9WgXcQ\"><script>"):
+        res = a.put("/api/me/card", json=content(sections=[{"title": "影片", "body": "說明", "video": link}]))
+        assert res.status_code == 422, link
+    save(a, sections=[{"title": "影片", "body": "說明", "video": ""}])  # 空白代表沒有影片
+    assert browser().get("/api/cards/ming").json()["sections"][0]["video"] is None
 
 
 def test_only_admin_can_list_and_delete(browser):
@@ -271,7 +305,7 @@ def test_chat_uses_the_right_card_and_refreshes(browser):
         res = visitor.post("/api/cards/ming/chat", json={"message": "你會什麼？"})
         if res.status_code != 200:
             return res.status_code
-        return "".join(json.loads(line)["delta"] for line in res.text.splitlines())
+        return "".join(json.loads(line).get("delta", "") for line in res.text.splitlines())
 
     assert ask() == 404
     save(a, body="第一版內容")
@@ -392,3 +426,75 @@ def test_other_sites_cannot_send_changes(browser):
 def test_long_sections_keep_their_title():
     chunks = chunk_card({"sections": [{"title": "專題", "body": "字" * 800}]})
     assert len(chunks) == 3 and all(c.startswith("【專題】") for c in chunks)
+
+
+def upload(client, image=JPEG):
+    return client.post("/api/me/images", content=image)
+
+
+def test_exhibit_images(browser):
+    a, b, visitor = register(browser(), "ming"), register(browser(), "mei"), browser()
+    image_id = upload(a).json()["id"]
+    res = visitor.get(f"/api/images/{image_id}")
+    assert res.content == JPEG and res.headers["content-type"] == "image/jpeg"
+    assert res.headers["x-content-type-options"] == "nosniff"
+
+    save(a, sections=[{"title": "作品", "body": "說明", "image": image_id}])
+    assert visitor.get("/api/cards/ming").json()["sections"][0]["image"] == image_id
+    stolen = content(sections=[{"title": "作品", "body": "說明", "image": image_id}])
+    assert b.put("/api/me/card", json=stolen).status_code == 400  # 不能用別人的圖片
+
+    unused = upload(a).json()["id"]
+    save(a)  # 展品不再使用的圖片，儲存時刪除
+    assert visitor.get(f"/api/images/{image_id}").status_code == 404
+    assert visitor.get(f"/api/images/{unused}").status_code == 404
+
+
+def test_exhibit_image_rules(browser):
+    a = register(browser(), "ming")
+    assert upload(browser()).status_code == 401
+    assert upload(a, b"<svg onload=alert(1)>").status_code == 415
+    assert upload(a, JPEG + b"x" * 800_000).status_code == 413
+    assert a.post("/api/me/images", content=JPEG, headers={"Origin": "https://evil.example"}).status_code == 403
+    assert [upload(a).status_code for _ in range(17)] == [201] * 16 + [409]  # 太多張還沒儲存的圖片
+    save(a)
+    assert upload(a).status_code == 201  # 儲存後沒用到的圖片被刪掉，又可以上傳
+
+
+def test_deleting_a_card_also_deletes_its_images(browser):
+    a, admin = register(browser(), "ming"), register_admin(browser())
+    save(a, sections=[{"title": "作品", "body": "說明", "image": upload(a).json()["id"]}])
+    assert admin.delete("/api/admin/cards/ming").status_code == 204
+    with Session(engine) as db:
+        assert db.exec(select(ExhibitImage)).all() == []
+
+
+def test_old_empty_sections_are_removed(browser):
+    a = register(browser(), "ming")
+    save(a)
+    row = card_row("ming")
+    with Session(engine) as db:
+        row.content = {**row.content, "sections": [
+            {"title": "基本資料", "body": "有內容"}, {"title": "代表專題一", "body": " "}, {"title": " ", "body": "沒標題"}]}
+        db.add(row)
+        db.commit()
+    init_db()  # 等於重新啟動後端
+    assert [(s["title"], s["body"]) for s in card_row("ming").content["sections"]] == [
+        ("基本資料", "有內容"), ("其他", "沒標題")]
+
+
+def test_chat_tells_which_exhibit_the_question_is_about(browser):
+    a, visitor = register(browser(), "ming"), browser()
+    save(a, sections=[{"title": "智慧溫室", "body": "我用 Arduino 做了溫室自動澆水系統"},
+                      {"title": "社團經歷", "body": "我是資訊研究社的教學長"}])
+
+    def lines(message):
+        res = visitor.post("/api/cards/ming/chat", json={"message": message})
+        return [json.loads(line) for line in res.text.splitlines()]
+
+    assert lines("溫室澆水系統是怎麼做的？")[0] == {"topic": "智慧溫室"}
+    assert lines("你在社團做什麼？")[0] == {"topic": "社團經歷"}
+    assert "展品：智慧溫室、社團經歷" in "".join(x.get("delta", "") for x in lines("你好"))
+
+    save(a, sections=[])  # 沒有展品時也能聊天
+    assert all("topic" not in x for x in lines("你好"))
