@@ -37,11 +37,11 @@ npm run dev
 
 第一位管理員：先在網頁註冊，再到 `backend/` 執行 `uv run python manage.py make-admin 電子郵件`。
 
-## 放上 GitHub Pages（前端）＋ 3050 筆電（後端）
+## 放上 GitHub Pages（前端）＋ 筆電（後端）
 
 ```
 訪客瀏覽器 ─▶ GitHub Pages（frontend 打包後的網頁）
-     └─────▶ Tailscale Funnel 公開網址 ─▶ 3050 筆電：FastAPI + Ollama(bge-m3)
+     └─────▶ Tailscale Funnel 公開網址 ─▶  筆電：FastAPI + Ollama(bge-m3)
                                               └─ Tailscale 私人網路 ─▶ Debian：vLLM
 ```
 
