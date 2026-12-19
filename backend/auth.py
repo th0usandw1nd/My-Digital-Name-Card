@@ -1,4 +1,10 @@
-"""註冊、登入、登出、修改名片網址，以及「你是誰」「你是不是管理員」的檢查。"""
+"""註冊、登入、登出、修改名片網址，以及「你是誰」「你是不是管理員」的檢查。
+
+登入後會拿到一組權杖（token），有兩種送回來的方式，後端都接受：
+- cookie：前端和後端在同一個網站時（開發時用 Vite 的 proxy），瀏覽器會自動帶上。
+- Authorization: Bearer 權杖：前端放在 GitHub Pages 時，和後端是不同網站，
+  瀏覽器常會擋掉 cookie，所以前端把權杖存在 localStorage，每次自己放進標頭。
+"""
 
 import hashlib
 import secrets
@@ -6,7 +12,7 @@ import time
 from typing import Annotated
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response
 from pwdlib import PasswordHash
 from pwdlib.exceptions import UnknownHashError
 from pydantic import BaseModel, EmailStr, Field, field_validator
@@ -14,7 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, delete, select
 
 from cards import new_content
-from config import COOKIE_SECURE
+from config import ALLOWED_ORIGINS, COOKIE_SECURE
 from db import Avatar, Card, LoginSession, User, get_session, now
 
 COOKIE_NAME = "card_session"
@@ -50,9 +56,9 @@ class RegisterRequest(LoginRequest, UsernameRequest):
 
 
 def check_origin(request: Request) -> None:
-    """會修改資料的請求，必須來自我們自己的網頁，避免別的網站借用使用者的登入狀態。"""
+    """會修改資料的請求，必須來自我們自己的網頁（或 .env 的 ALLOWED_ORIGINS），避免別的網站借用使用者的登入狀態。"""
     origin = request.headers.get("origin")
-    if request.method in ("GET", "HEAD", "OPTIONS") or not origin:
+    if request.method in ("GET", "HEAD", "OPTIONS") or not origin or origin.rstrip("/") in ALLOWED_ORIGINS:
         return
     if urlsplit(origin).netloc != request.headers.get("host"):
         raise HTTPException(403, "不允許從其他網站送出請求")
@@ -69,10 +75,21 @@ def verify_password(password: str, stored_hash: str) -> bool:
         return False
 
 
-def optional_user(db: DB, card_session: Annotated[str | None, Cookie()] = None) -> User | None:
-    if not card_session:
+def request_token(card_session: Annotated[str | None, Cookie()] = None,
+                  authorization: Annotated[str | None, Header()] = None) -> str | None:
+    """從標頭（Bearer）或 cookie 取出登入權杖，標頭優先。"""
+    if authorization and authorization.startswith("Bearer "):
+        return authorization.removeprefix("Bearer ").strip() or None
+    return card_session
+
+
+Token = Annotated[str | None, Depends(request_token)]
+
+
+def optional_user(db: DB, token: Token) -> User | None:
+    if not token:
         return None
-    login = db.get(LoginSession, hash_token(card_session))
+    login = db.get(LoginSession, hash_token(token))
     return db.get(User, login.user_id) if login and login.expires_at > now() else None
 
 
@@ -105,7 +122,7 @@ def start_session(db: Session, response: Response, user: User) -> dict:
         httponly=True,  # 網頁上的 JavaScript 讀不到
         samesite="lax", secure=COOKIE_SECURE,
     )
-    return account_view(db, user)
+    return {**account_view(db, user), "token": token}  # 前端在不同網站時，用這個權杖登入
 
 
 @router.post("/register", status_code=201)
@@ -149,9 +166,9 @@ def login(body: LoginRequest, response: Response, db: DB):
 
 
 @router.post("/logout", status_code=204)
-def logout(response: Response, db: DB, card_session: Annotated[str | None, Cookie()] = None):
-    if card_session:
-        db.exec(delete(LoginSession).where(col(LoginSession.token_hash) == hash_token(card_session)))
+def logout(response: Response, db: DB, token: Token):
+    if token:
+        db.exec(delete(LoginSession).where(col(LoginSession.token_hash) == hash_token(token)))
         db.commit()
     response.delete_cookie(COOKIE_NAME)
 

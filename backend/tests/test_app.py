@@ -7,7 +7,8 @@ from pathlib import Path
 
 os.environ["DATABASE_URL"] = f"sqlite:///{Path(tempfile.mkdtemp(), 'test.db').as_posix()}"
 # 固定設定，測試結果才不會受 .env 影響
-os.environ.update(FAKE_OLLAMA="1", EMBED_MODEL="bge-m3", COOKIE_SECURE="0")
+os.environ.update(FAKE_OLLAMA="1", EMBED_MODEL="bge-m3", COOKIE_SECURE="0", CHAT_API_URL="",
+                  ALLOWED_ORIGINS="https://pages.example")
 
 import pytest
 from fastapi.testclient import TestClient
@@ -423,6 +424,30 @@ def test_other_sites_cannot_send_changes(browser):
     assert a.put("/api/me/card", json=content(), headers={"Origin": "http://testserver"}).status_code == 200
 
 
+def test_login_with_token_header(browser):
+    """前端放在 GitHub Pages 時沒有 cookie，改用 Authorization 標頭送權杖。"""
+    token = browser().post("/api/auth/register", json=form("ming")).json()["token"]
+    pages = browser()  # 沒有 cookie
+    headers = {"Authorization": f"Bearer {token}"}
+    assert pages.get("/api/auth/me").json() is None
+    assert pages.get("/api/auth/me", headers=headers).json()["username"] == "ming"
+    assert pages.get("/api/auth/me", headers={"Authorization": "Bearer wrong"}).json() is None
+    assert pages.post("/api/auth/logout", headers=headers).status_code == 204
+    assert pages.get("/api/auth/me", headers=headers).json() is None  # 登出後權杖失效
+
+
+def test_github_pages_site_is_allowed(browser):
+    a = register(browser(), "ming")
+    pages = {"Origin": "https://pages.example"}
+    preflight = a.options("/api/me/card", headers={**pages, "Access-Control-Request-Method": "PUT",
+                                                  "Access-Control-Request-Headers": "authorization,content-type"})
+    assert preflight.status_code == 200
+    assert preflight.headers["access-control-allow-origin"] == "https://pages.example"
+    assert a.put("/api/me/card", json=content(), headers=pages).status_code == 200
+    evil = a.options("/api/me/card", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "PUT"})
+    assert "access-control-allow-origin" not in evil.headers
+
+
 def test_long_sections_keep_their_title():
     chunks = chunk_card({"sections": [{"title": "專題", "body": "字" * 800}]})
     assert len(chunks) == 3 and all(c.startswith("【專題】") for c in chunks)
@@ -498,3 +523,41 @@ def test_chat_tells_which_exhibit_the_question_is_about(browser):
 
     save(a, sections=[])  # 沒有展品時也能聊天
     assert all("topic" not in x for x in lines("你好"))
+
+
+def test_chat_api_request(monkeypatch):
+    """用假的 OpenAI 相容伺服器（例如 vLLM）確認請求格式、串流解析與錯誤處理。"""
+    import asyncio
+    import httpx
+    import llm
+
+    seen = []
+
+    def ok(request):
+        seen.append((request.url.path, request.headers.get("authorization"), json.loads(request.content)))
+        lines = [
+            {"choices": [{"delta": {"role": "assistant"}}]},
+            {"choices": [{"delta": {"reasoning_content": "想一下"}}]},  # 思考內容不顯示
+            {"choices": [{"delta": {"content": "你"}}]},
+            {"choices": [{"delta": {"content": "好"}}]},
+        ]
+        body = "".join(f"data: {json.dumps(x)}\n\n" for x in lines) + "data: [DONE]\n\n"
+        return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
+
+    monkeypatch.setattr(llm, "USE_CHAT_API", True)
+    monkeypatch.setattr(llm, "CHAT_MODEL", "Qwen4-35B-A3B")
+
+    async def collect(handler):
+        client = httpx.AsyncClient(base_url="http://vllm:8000/v1", headers={"Authorization": "Bearer k"},
+                                   transport=httpx.MockTransport(handler))
+        async with client:
+            return "".join([d async for d in llm.stream(client, [{"role": "user", "content": "嗨"}])])
+
+    assert asyncio.run(collect(ok)) == "你好"
+    path, key, payload = seen[0]
+    assert path == "/v1/chat/completions" and key == "Bearer k"
+    assert payload["model"] == "Qwen4-35B-A3B" and payload["stream"] is True
+    assert payload["chat_template_kwargs"] == {"enable_thinking": False}
+
+    with pytest.raises(llm.ChatError, match="401"):
+        asyncio.run(collect(lambda request: httpx.Response(401, json={"error": "bad key"})))

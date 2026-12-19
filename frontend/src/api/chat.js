@@ -4,6 +4,7 @@
 //   source 是 'backend' 或 'mock'，代表這則回答實際上由誰產生。
 // 有 username 時向後端的 /api/cards/<username>/chat 提問，連不上時自動退回模擬；
 // 沒有 username（離線範例）時固定使用模擬。瀏覽器不直接連 Ollama。
+import { apiUrl } from './client.js'
 
 export const CHECK_INTERVAL = 10_000 // 每 10 秒檢查一次連線
 
@@ -16,7 +17,7 @@ export const CHECK_INTERVAL = 10_000 // 每 10 秒檢查一次連線
 
 export async function checkBackend() {
   try {
-    const response = await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+    const response = await fetch(apiUrl('/api/health'), { cache: 'no-store', signal: AbortSignal.timeout(5000) })
     if (!response.ok) return 'offline'
     const { ollama } = await response.json()
     return String(ollama).startsWith('unreachable') ? 'no-ollama' : 'online'
@@ -45,7 +46,7 @@ export async function streamReply({ status, ...options }) {
 async function backendReply({ username, message, history, signal, onToken, onTopic }) {
   let response
   try {
-    response = await fetch(`/api/cards/${encodeURIComponent(username)}/chat`, {
+    response = await fetch(apiUrl(`/api/cards/${encodeURIComponent(username)}/chat`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message, history }),

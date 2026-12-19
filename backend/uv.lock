@@ -314,7 +314,7 @@ wheels = [
 ]
 
 [[package]]
-name = "digital-card-backend"
+name = "my-digital-name-card-backend"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

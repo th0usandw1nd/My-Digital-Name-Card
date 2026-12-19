@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Link, Route, Routes } from 'react-router'
+import { HashRouter, Link, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth.jsx'
 import Sidebar from './components/Sidebar.jsx'
 import AdminPage from './pages/AdminPage.jsx'
@@ -63,7 +63,9 @@ function Layout({ children }) {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    // HashRouter：網址長得像 /#/u/ming。GitHub Pages 只能送出固定檔案，
+    // 用 # 之後的部分切換頁面，重新整理才不會出現 404。
+    <HashRouter>
       <AuthProvider>
         <Layout>
           <Routes>
@@ -77,6 +79,6 @@ export default function App() {
           </Routes>
         </Layout>
       </AuthProvider>
-    </BrowserRouter>
+    </HashRouter>
   )
 }

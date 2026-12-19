@@ -1,4 +1,4 @@
-# backend：數位名片後端（FastAPI）
+# backend：My-Digital-Name-Card 後端（FastAPI）
 
 ## 執行
 
@@ -22,6 +22,7 @@ OLLAMA_URL=http://192.168.x.x:11434
 
 - Ollama 在同一台電腦時，不用設定 `OLLAMA_URL`。
 - 沒有 Ollama 時設定 `FAKE_OLLAMA=1`，會用假向量和假回答，流程全部能跑。
+- 聊天想改用 vLLM、Gemini、Groq 這類 OpenAI 相容 API 時，設定 `CHAT_API_URL`、`CHAT_API_KEY`、`CHAT_MODEL`（範例見 `.env.example`）。向量仍由 Ollama 的 bge-m3 計算，所以 Ollama 還是要開著。
 - 改完要重新啟動後端（按 Ctrl+C 停止，再執行一次）。
 - `.env` 不會進 Git。終端機或 Windows 裡若有同名的環境變數，會優先於 `.env`。
 
@@ -39,6 +40,7 @@ uv run python manage.py reset-password 電子郵件
 | 檔案 | 用途 |
 |---|---|
 | `main.py` | 程式入口、AI 分身聊天 |
+| `llm.py` | 呼叫聊天模型：Ollama 或 OpenAI 相容 API（由 `.env` 決定） |
 | `rag.py` | 把展品說明切段、用 bge-m3 轉成向量、找出最相關的片段 |
 | `config.py` | 讀取 `.env`，集中管理所有設定 |
 | `db.py` | 資料表：使用者、登入紀錄、名片、頭像、展品圖片 |

@@ -1,5 +1,5 @@
 // 圖片與影片的共用工具：頭像、展品圖片、YouTube 影片。
-import { api } from './client.js'
+import { api, apiUrl } from './client.js'
 
 // 把圖片畫到畫布上再存成 JPEG。重新畫過的圖片不會帶著原始照片的拍攝地點等資訊。
 async function redraw(file, getSize, quality = [0.9]) {
@@ -50,7 +50,7 @@ export async function uploadExhibitImage(file) {
   return id
 }
 
-export const imageUrl = (id) => `/api/images/${id}`
+export const imageUrl = (id) => apiUrl(`/api/images/${id}`)
 
 // ---- YouTube ---------------------------------------------------------------
 // 從網址取出 11 碼的影片編號；不是 YouTube 影片網址時回傳空字串。後端也會再檢查一次。

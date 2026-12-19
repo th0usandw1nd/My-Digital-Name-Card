@@ -1,4 +1,4 @@
-# frontend：數位名片前端（React + Vite）
+# frontend：My-Digital-Name-Card 前端（React + Vite）
 
 ## 執行
 
