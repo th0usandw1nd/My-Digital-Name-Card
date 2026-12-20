@@ -41,17 +41,17 @@ export default function CardEditor({ content, onSave, onCancel }) {
     event.preventDefault()
     const tags = form.tags.split(/[、,，\n]/).map((t) => t.trim()).filter(Boolean)
     if (tags.length > 12 || tags.some((t) => t.length > 30)) {
-      setError('標籤最多 12 個，每個最多 30 個字')
+      setError('每個標籤最多 30 個字，上限為 12 個標籤！')
       return
     }
     const badVideo = form.sections.findIndex((s) => s.video.trim() && !youtubeId(s.video))
     if (badVideo >= 0) {
-      setError(`展品 ${badVideo + 1} 的影片網址不是 YouTube 影片`)
+      setError(`展品 ${badVideo + 1} 的影片網址不是 YouTube 影片！`)
       return
     }
     const orphan = form.questions.findIndex((q) => q.answer.trim() && !q.question.trim())
     if (orphan >= 0) {
-      setError(`範例問題 ${orphan + 1} 填了模擬回答，但還沒填問題`)
+      setError(`範例問題 ${orphan + 1} 尚未填寫問題！`)
       return
     }
     setBusy(true)
@@ -73,7 +73,7 @@ export default function CardEditor({ content, onSave, onCancel }) {
 
   return (
     <form className="panel form editor" onSubmit={submit}>
-      <p className="notice">儲存後會直接公開，所有訪客都看得到。</p>
+      <p className="notice">儲存後才會公開。</p>
 
       <h2>基本資料（必填）</h2>
       <label>姓名<input value={form.name} onChange={set('name')} required maxLength={40} /></label>
@@ -89,8 +89,7 @@ export default function CardEditor({ content, onSave, onCancel }) {
 
       <h2>展品（{form.sections.length} / {MAX_EXHIBITS}）</h2>
       <p className="muted">
-        每件展品會變成 3D 展廳裡的一座展台。標題和說明必填，AI 分身會根據說明回答訪客的問題。
-        圖片和影片可不填；兩個都有時，展台上顯示圖片，點開說明卡後可以播放影片。
+        建立要在 3D 展台中展出的展品，填寫標題和說明後，AI 分身將根據說明回答訪客的問題。
       </p>
       {form.sections.map((s, i) => (
         <ExhibitFields key={s.key} exhibit={s} index={i} total={form.sections.length}
@@ -105,8 +104,8 @@ export default function CardEditor({ content, onSave, onCancel }) {
 
       <h2>範例問題</h2>
       <p className="muted">
-        顯示在聊天框上方，訪客點一下就能提問，最多 {MAX_QUESTIONS} 題。全部留空時，會用展品標題自動產生。
-        模擬回答只在沒有連上模型時使用；連上模型時，由 AI 分身依照名片內容回答。
+        最多 {MAX_QUESTIONS} 題。
+        可以設置未連上服務時的模擬回答。
       </p>
       {form.questions.map((q, i) => (
         <fieldset key={i}>

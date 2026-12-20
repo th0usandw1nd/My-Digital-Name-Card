@@ -28,7 +28,7 @@ class HallBoundary extends Component {
   state = { failed: false }
   static getDerivedStateFromError() { return { failed: true } }
   componentDidCatch(error) {
-    console.warn('3D 展廳無法顯示，改用文字版', error)
+    console.warn('無法顯示3D 展廳，將顯示純文字', error)
     this.props.onError()
   }
   render() { return this.state.failed ? null : this.props.children }
@@ -104,10 +104,10 @@ export default function CardPanel({ card, activeId, onSelect, emptyHint = '還�
       <div className="hall-tools">
         {canUseWebGL() && (
           <button type="button" onClick={() => setView(view === 'hall' ? 'text' : 'hall')}>
-            {view === 'hall' ? '文字版' : '3D 展廳'}
+            {view === 'hall' ? '切換至純文字' : '切換至 3D 展廳'}
           </button>
         )}
-        <button type="button" onClick={toggleFull}>{full ? '結束全螢幕' : '全螢幕'}</button>
+        <button type="button" onClick={toggleFull}>{full ? '結束全螢幕' : '進入全螢幕'}</button>
       </div>
 
       {view === 'hall' ? (
@@ -120,7 +120,7 @@ export default function CardPanel({ card, activeId, onSelect, emptyHint = '還�
           {!active && (
             <p className="hall-hint">
               {exhibits.length === 0 ? emptyHint
-                : isTouch() ? '點展台看說明・兩指旋轉或縮放' : '點展台看說明・拖曳旋轉・滾輪縮放'}
+                : isTouch() ? '點擊展品查看說明・使用兩指旋轉或縮放' : '點擊展品查看說明・按住拖曳以旋轉展廳・使用滾輪縮放'}
             </p>
           )}
           {active && (

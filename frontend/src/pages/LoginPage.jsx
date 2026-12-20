@@ -35,7 +35,6 @@ export default function LoginPage() {
         <label>
           電子郵件
           <input name="email" type="email" required maxLength={254} autoComplete="username" />
-          {registering && <small className="muted">用來登入，不會公開。</small>}
         </label>
         <label>
           密碼
@@ -47,7 +46,7 @@ export default function LoginPage() {
           <label>
             名片網址
             <UsernameInput />
-            <small className="muted">3 到 30 個英文字母、數字，可使用 - 連接。</small>
+            <small className="muted">3 到 30 個英文字母或數字。可使用 - 連接。</small>
           </label>
         )}
         {error && <p className="notice bad" role="alert">{error}</p>}

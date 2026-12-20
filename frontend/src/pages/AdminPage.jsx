@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client.js'
-import { imageUrl } from '../api/media.js'
+import { imageUrl, youtubeThumb } from '../api/media.js'
 import { useAuth } from '../auth.jsx'
 
 export default function AdminPage() {
   const { user } = useAuth()
   if (user === undefined) return <main className="page muted">載入中…</main>
-  if (user?.role !== 'admin') return <main className="page"><p className="notice bad">只有管理員可以使用這個頁面。</p></main>
+  if (user?.role !== 'admin') return <main className="page"><p className="notice bad">發生錯誤。</p></main>
   return <CardList />
 }
 
@@ -55,7 +55,7 @@ function CardItem({ card, onDelete }) {
     <article className="admin-card">
       <h2>{content.name || '（未填姓名）'} <span className="muted">@{username}</span></h2>
       <p className="muted">
-        {card.is_public ? <Link to={`/u/${username}`}>查看名片頁</Link> : '還沒有內容，訪客看不到'}
+        {card.is_public ? <Link to={`/u/${username}`}>查看名片頁</Link> : '此名片還沒有內容'}
         ・最後更新：{new Date(card.updated_at * 1000).toLocaleString('zh-TW')}
       </p>
       {sections.length > 0 && (
@@ -65,7 +65,7 @@ function CardItem({ card, onDelete }) {
             <section key={i}>
               <h3>{s.title}</h3>
               {s.image && <img className="media-preview" src={imageUrl(s.image)} alt="" loading="lazy" />}
-              {s.video && <p><a href={`https://www.youtube.com/watch?v=${s.video}`} target="_blank" rel="noreferrer">YouTube 影片</a></p>}
+              {s.video && <VideoLink id={s.video} />}
               <p>{s.body}</p>
             </section>
           ))}
@@ -74,14 +74,27 @@ function CardItem({ card, onDelete }) {
       <div className="actions">
         {confirming ? (
           <>
-            <span>確定刪除「{content.name || username}」的名片、頭像和展品圖片？無法復原。</span>
+            <span>確定刪除「{content.name || username}」的名片？此動作無法復原。</span>
             <button disabled={busy} onClick={() => setConfirming(false)}>取消</button>
-            <button className="danger" disabled={busy} onClick={confirmDelete}>確定刪除</button>
+            <button className="danger" disabled={busy} onClick={confirmDelete}>確定</button>
           </>
         ) : (
           <button onClick={() => setConfirming(true)}>刪除名片</button>
         )}
       </div>
     </article>
+  )
+}
+
+// 展品影片：顯示縮圖和完整網址，兩個都能點開 YouTube
+function VideoLink({ id }) {
+  const url = `https://www.youtube.com/watch?v=${id}`
+  return (
+    <div className="admin-video">
+      <a href={url} target="_blank" rel="noreferrer">
+        <img className="media-preview" src={youtubeThumb(id)} alt="YouTube 影片縮圖" loading="lazy" />
+      </a>
+      <a href={url} target="_blank" rel="noreferrer">{url}</a>
+    </div>
   )
 }

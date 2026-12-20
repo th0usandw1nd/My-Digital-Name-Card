@@ -52,13 +52,12 @@ export default function ProfilePage() {
               <button disabled={busy} onClick={() => update(() => api('/me/avatar', { method: 'DELETE' }))}>移除</button>
             )}
           </div>
-          <p className="muted">會自動裁成正方形，並顯示在你公開的名片上。</p>
         </div>
       </div>
       {error && <p className="notice bad" role="alert">{error}</p>}
       <dl className="info">
         <dt>電子郵件</dt>
-        <dd>{user.email}<small className="muted">用來登入，不會公開。</small></dd>
+        <dd>{user.email}<small className="muted">電子郵件不會公開。</small></dd>
         <dt>名片網址</dt>
         <dd><UsernameField /></dd>
       </dl>
@@ -100,7 +99,7 @@ function UsernameField() {
   return (
     <form className="form" onSubmit={submit}>
       <UsernameInput aria-label="名片網址" defaultValue={user.username} autoFocus />
-      <small className="muted">3 到 30 個英文字母、數字，可使用 - 連接。修改後舊網址會失效，之前分享的連結需要重新提供。</small>
+      <small className="muted">3 到 30 個英文字母或數字，可使用 - 連接。注意：修改後舊網址將會失效！</small>
       {error && <p className="notice bad" role="alert">{error}</p>}
       <div className="actions">
         <button type="button" disabled={busy} onClick={() => setEditing(false)}>取消</button>

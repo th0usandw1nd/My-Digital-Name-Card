@@ -33,7 +33,7 @@ function CardLayout({ card, chatCard, username, top, left, emptyHint }) {
 export function DemoPage() {
   return (
     <CardLayout card={demoCard} chatCard={demoCard}
-      top={<p className="notice">這是離線範例，不需要後端，聊天內容是模擬的。</p>} />
+      top={<p className="notice">正在使用離線範例。</p>} />
   )
 }
 
@@ -93,8 +93,8 @@ function MyCard({ username }) {
       <div>
         <strong>{mine.is_public ? '已公開' : '尚未公開'}</strong>
         <span className="muted">
-          {!mine.is_public && '　按「編輯名片」填好基本資料並儲存後，訪客就看得到。'}
-          {mine.is_public && !mine.indexed && '　AI 分身的資料還沒整理好，有人聊天或你下次儲存時會自動補上。'}
+          {!mine.is_public && '　按下「編輯名片」，填好基本資料並儲存後，訪客就看得到你的名片了。'}
+          {mine.is_public && !mine.indexed && '　AI 分身的索引尚未建立！下次儲存時將會自動補上。'}
         </span>
       </div>
       {!editing && <div className="actions"><button className="primary" onClick={() => setEditing(true)}>編輯名片</button></div>}
@@ -103,7 +103,7 @@ function MyCard({ username }) {
 
   return (
     <CardLayout card={card} chatCard={mine.is_public && card} username={username} top={top}
-      emptyHint="還沒有展品。按「編輯名片」新增展品。"
+      emptyHint="還沒有展品！按「編輯名片」新增展品。"
       left={editing && <CardEditor content={mine.content} onSave={save} onCancel={() => setEditing(false)} />} />
   )
 }

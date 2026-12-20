@@ -14,7 +14,7 @@ export default function HomePage() {
   return (
     <main className="page">
       <h1>所有名片</h1>
-      {error && <p className="notice bad">{error}。<Link to="/demo">先看離線範例</Link></p>}
+      {error && <p className="notice bad">{error}。<Link to="/demo">先看看離線範例</Link></p>}
       {!cards && !error && <p className="muted">載入中…</p>}
       <div className="card-grid">
         {cards?.map((c) => (

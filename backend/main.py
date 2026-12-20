@@ -128,9 +128,11 @@ async def health():
     if FAKE_OLLAMA:
         return {"backend": "ok", "ollama": "fake mode"}
     try:
-        return {"backend": "ok", "ollama": "ok", "chat": llm.NAME, "models": await llm.check(app.state.llm)}
+        result = {"backend": "ok", "ollama": "ok", "chat": llm.NAME, "models": await llm.check(app.state.llm)}
     except (httpx.HTTPError, ValueError, KeyError) as e:
-        return {"backend": "ok", "ollama": f"unreachable: {e!r}", "chat": llm.NAME}
+        result = {"backend": "ok", "ollama": f"unreachable: {e!r}", "chat": llm.NAME}
+    result["embed"] = await rag.check()  # 向量（bge-m3）用的 Ollama
+    return result
 
 
 @app.post("/api/cards/{username}/chat", tags=["訪客"])

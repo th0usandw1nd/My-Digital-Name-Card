@@ -57,6 +57,22 @@ async def get_embeddings(inputs: list[str]) -> list[list[float]]:
     return vectors
 
 
+async def check() -> str:
+    """給 /api/health 用：向量用的 Ollama 連不連得到、有沒有下載 bge-m3。"""
+    if FAKE_OLLAMA:
+        return "fake mode"
+    try:
+        async with httpx.AsyncClient(base_url=OLLAMA_URL, timeout=3) as client:
+            res = await client.get("/api/tags")
+        res.raise_for_status()
+        names = [m["name"] for m in res.json().get("models", [])]
+    except (httpx.HTTPError, ValueError, KeyError) as e:
+        return f"unreachable: {OLLAMA_URL} ({e!r})"
+    if not any(n.split(":")[0] == EMBED_MODEL.split(":")[0] for n in names):
+        return f"{OLLAMA_URL} 沒有 {EMBED_MODEL}，請在那台電腦執行 ollama pull {EMBED_MODEL}"
+    return "ok"
+
+
 def is_current(index: dict | None) -> bool:
     return index is not None and index["model"] == INDEX_MODEL
 
