@@ -151,6 +151,23 @@ p { margin: 0; line-height: 1.75; }
 .composer input:focus { border-color: var(--accent); }
 .composer button { flex: none; font: inherit; padding: 0 18px; border-radius: var(--radius); border: none; background: var(--accent); color: #fff; cursor: pointer; }
 .composer button:disabled { opacity: .5; cursor: default; }
+/* 文字／語音模式切換、語音模式 */
+.mode-toggle { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: var(--radius); cursor: pointer;
+  border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+.mode-toggle:hover:not(:disabled), .mode-toggle[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.mode-toggle:disabled { opacity: .5; cursor: default; }
+.examples button.static { cursor: default; }
+.examples button.static:hover { border-color: var(--line); color: var(--chip-text); }
+.msg.note { align-self: center; background: none; color: var(--muted); font-size: 13px; padding: 0; }
+.voice-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 18px 18px; }
+.voice-state { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.voice-state.listening, .voice-state.speaking { color: var(--text); }
+.voice-dot { width: 10px; height: 10px; border-radius: 50%; background: #22c55e; animation: blink 1s infinite; }
+.voice-state.connecting .voice-dot { background: var(--muted); }
+.voice-state.speaking .voice-dot { background: var(--accent); }
+.voice-bar button { flex: none; font: inherit; padding: 10px 18px; border-radius: var(--radius); border: none;
+  background: var(--accent); color: #fff; cursor: pointer; }
+.voice-bar button.danger { background: #dc2626; }
 
 
 /* 共用：上方選單、頁面、按鈕、表單 */

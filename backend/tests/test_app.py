@@ -17,6 +17,7 @@ from sqlmodel import Session, SQLModel, select
 import auth
 from db import Card, ExhibitImage, LoginSession, User, engine, init_db
 import rag
+import voice
 from main import app
 from rag import chunk_card
 
@@ -561,3 +562,41 @@ def test_chat_api_request(monkeypatch):
 
     with pytest.raises(llm.ChatError, match="401"):
         asyncio.run(collect(lambda request: httpx.Response(401, json={"error": "bad key"})))
+
+
+# ---- 語音模式（Gemini Live）---------------------------------------------------
+@pytest.fixture
+def gemini(monkeypatch):
+    """不真的連 Gemini：記下系統提示，回傳假的臨時金鑰。"""
+    prompts = []
+
+    async def fake(system_prompt):
+        prompts.append(system_prompt)
+        return "auth_tokens/fake"
+
+    monkeypatch.setattr(voice, "GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(voice, "create_token", fake)
+    voice.started.clear()
+    return prompts
+
+
+def test_voice_needs_api_key(browser, monkeypatch):
+    monkeypatch.setattr(voice, "GEMINI_API_KEY", "")
+    save(register(browser(), "amy"))
+    assert browser().post("/api/cards/amy/voice").status_code == 503
+
+
+def test_voice_token_uses_the_whole_card(browser, gemini):
+    save(register(browser(), "amy"), body="我做過溫室澆水專題")
+    res = browser().post("/api/cards/amy/voice")
+    assert res.status_code == 200, res.text
+    assert res.json()["token"] == "auth_tokens/fake"
+    assert "我做過溫室澆水專題" in gemini[0] and "【嚴格規則】" in gemini[0]
+    assert browser().post("/api/cards/nobody/voice").status_code == 404
+
+
+def test_voice_sessions_are_limited(browser, gemini, monkeypatch):
+    monkeypatch.setattr(voice, "VOICE_SESSIONS_PER_HOUR", 2)
+    save(register(browser(), "amy"))
+    codes = [browser().post("/api/cards/amy/voice").status_code for _ in range(3)]
+    assert codes == [200, 200, 429]

@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { streamReply, checkBackend, CHECK_INTERVAL } from '../api/chat.js'
+
+// 語音模式用到 Gemini 的套件，比較大，按下切換按鈕時才下載
+const VoicePanel = lazy(() => import('./VoicePanel.jsx'))
 
 const STATUS_LABEL = {
   mock: '模擬模式（未連線至模型服務）',
@@ -17,6 +20,7 @@ export default function ChatPanel({ card, username, onTopic }) {
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState(canCheck ? 'checking' : 'mock')
+  const [voice, setVoice] = useState(false) // true = 語音模式
   const abortRef = useRef(null)
   const listRef = useRef(null)
 
@@ -84,39 +88,52 @@ export default function ChatPanel({ card, username, onTopic }) {
   return (
     <div className="panel chat">
       <header className="chat-head">
-        <h2>與 AI 分身對話</h2>
         <span className={`badge ${status === 'online' ? 'backend' : 'mock'}`}>{STATUS_LABEL[status]}</span>
+        {canCheck && ( // 離線範例沒有後端，不提供語音模式
+          <button type="button" className="mode-toggle" aria-pressed={voice} disabled={busy}
+            onClick={() => setVoice((v) => !v)}>
+            {voice ? '切換文字模式' : '切換語音模式'}
+          </button>
+        )}
       </header>
 
-      <div className="messages" ref={listRef}>
-        {messages.map((m, i) => (
-          <div key={i} className={`msg ${m.role} ${m.error ? 'error' : ''}`}>
-            {m.content || (m.pending ? <span className="dots"><i /><i /><i /></span> : '')}
-            {m.simulated && <div className="muted">（模擬回覆）</div>}
+      {voice ? (
+        <Suspense fallback={<div className="messages muted">語音模式載入中…</div>}>
+          <VoicePanel card={card} username={username} onTopic={onTopic} />
+        </Suspense>
+      ) : (
+        <>
+          <div className="messages" ref={listRef}>
+            {messages.map((m, i) => (
+              <div key={i} className={`msg ${m.role} ${m.error ? 'error' : ''}`}>
+                {m.content || (m.pending ? <span className="dots"><i /><i /><i /></span> : '')}
+                {m.simulated && <div className="muted">（模擬回覆）</div>}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
 
-      <div className="examples">
-        <span className="muted">範例問題：</span>
-        {card.sampleQuestions.map((q) => (
-          <button key={q} disabled={busy} onClick={() => send(q)}>{q}</button>
-        ))}
-      </div>
+          <div className="examples">
+            <span className="muted">範例問題：</span>
+            {card.sampleQuestions.map((q) => (
+              <button key={q} disabled={busy} onClick={() => send(q)}>{q}</button>
+            ))}
+          </div>
 
-      <form className="composer" onSubmit={(e) => { e.preventDefault(); send(input) }}>
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          maxLength={1000}
-          placeholder="問問我的專題、學習經歷或未來規劃"
-        />
-        {busy ? (
-          <button type="button" onClick={() => abortRef.current?.abort()}>停止</button>
-        ) : (
-          <button type="submit" disabled={!input.trim()}>送出</button>
-        )}
-      </form>
+          <form className="composer" onSubmit={(e) => { e.preventDefault(); send(input) }}>
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              maxLength={1000}
+              placeholder="問問我的專題、學習經歷或未來規劃"
+            />
+            {busy ? (
+              <button type="button" onClick={() => abortRef.current?.abort()}>停止</button>
+            ) : (
+              <button type="submit" disabled={!input.trim()}>送出</button>
+            )}
+          </form>
+        </>
+      )}
     </div>
   )
 }

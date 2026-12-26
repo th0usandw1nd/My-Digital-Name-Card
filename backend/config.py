@@ -24,3 +24,11 @@ DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{(DATA_DIR / 'app.db').as_p
 COOKIE_SECURE = os.getenv("COOKIE_SECURE") == "1"  # 正式上線使用 https 時要設成 1
 # 允許呼叫後端的其他網站（前端放 GitHub Pages 時），逗號分隔，例如 https://帳號.github.io
 ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+
+# ---- 語音模式（Gemini Live），見 voice.py -----------------------------------
+# 沒有設定 GEMINI_API_KEY 時，語音模式按鈕按下去會顯示「後端沒有設定」
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_LIVE_MODEL = os.getenv("GEMINI_LIVE_MODEL", "gemini-3.8-live")
+GEMINI_VOICE = os.getenv("GEMINI_VOICE", "")  # 聲音名稱，例如 Kore、Puck；空白 = Gemini 預設
+# 每小時最多開幾次語音對話（所有訪客合計），避免被大量使用而產生費用
+VOICE_SESSIONS_PER_HOUR = int(os.getenv("VOICE_SESSIONS_PER_HOUR", "30"))

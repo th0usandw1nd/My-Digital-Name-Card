@@ -21,6 +21,7 @@ OLLAMA_URL=http://192.168.x.x:11434
 ```
 
 - 沒有 Ollama 時設定 `FAKE_OLLAMA=1`，會用模擬回答。
+- 語音模式需要 `GEMINI_API_KEY`（到 https://aistudio.google.com/apikey 申請）。金鑰只放在後端，網頁拿到的是只能用一次的臨時金鑰，見 `voice.py`。
 
 
 ## 設定管理員、重設密碼
@@ -38,6 +39,8 @@ uv run python manage.py reset-password 你的電子郵件
 |---|---|
 | `main.py` | 程式入口 |
 | `llm.py` | 呼叫聊天模型：Ollama 或與 OpenAI 相容的 API（取決於 `.env` ） |
+| `prompts.py` | AI 分身的提示詞與規則（文字聊天和語音共用） |
+| `voice.py` | 語音模式：向 Gemini 申請臨時金鑰給瀏覽器 |
 | `rag.py` | 把展品說明向量化、做檢索增強 |
 | `config.py` | 讀取 `.env` |
 | `db.py` | 資料表：使用者、登入紀錄、名片、頭像、展品圖片 |
