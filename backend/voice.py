@@ -1,7 +1,6 @@
 """語音模式（Gemini Live）。
 
-瀏覽器直接和 Gemini Live 用 WebSocket 傳聲音，延遲最低；但 Gemini 的金鑰（GEMINI_API_KEY）
-絕對不能放進網頁，否則任何人都能拿去用。所以流程是：
+瀏覽器直接和 Gemini Live 用 WebSocket 傳聲音，延遲最低；所以流程是：
 
 1. 訪客按下「開始語音對話」，前端呼叫 POST /api/cards/<username>/voice。
 2. 後端用自己的金鑰向 Gemini 申請一把「臨時金鑰」（ephemeral token）：
