@@ -124,7 +124,7 @@ export default function VoiceAvatar({ gender, onError }) {
         <directionalLight position={[1, 1.5, 2]} intensity={Math.PI} />
         <Character url={MODELS[gender]} angle={angle} onReady={() => setReady(true)} onError={onError} />
       </Canvas>
-      {ready && !turned && <p className="voice-stage-tip muted">左右拖曳可以轉動人物・點兩下回到正面</p>}
+      {ready && !turned}
       {!ready && <p className="voice-stage-hint muted">人物載入中…</p>}
     </>
   )

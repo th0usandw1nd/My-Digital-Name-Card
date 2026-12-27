@@ -8,10 +8,10 @@ const VoiceAvatar = lazy(() => import('./VoiceAvatar.jsx'))
 const GENDERS = ['female', 'male']
 
 const STATE_LABEL = {
-  idle: '開始後直接對著麥克風說話',
+  idle: '開始後請直接對著麥克風說話',
   connecting: '連線中…',
   listening: '正在聽，請直接說話',
-  speaking: 'AI 分身說話中（可以直接插話）',
+  speaking: 'AI 分身說話中',
 }
 
 export default function VoicePanel({ card, username, onTopic }) {
