@@ -1,41 +1,17 @@
 // 名片的左半邊：3D 展廳（或文字版）、基本資料、點選展品後的說明卡。
-import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { imageUrl, youtubeEmbed, youtubeThumb } from '../api/media.js'
 import Avatar from './Avatar.jsx'
+import { SceneBoundary, canUseWebGL } from './webgl.jsx'
 
 // 3D 的程式比較大，等需要時才下載
 const ExhibitHall = lazy(() => import('./ExhibitHall.jsx'))
 const padNumber = (n) => String(n).padStart(2, '0')
 const isTouch = () => window.matchMedia('(pointer: coarse)').matches
 
-// 瀏覽器或顯示卡不支援 3D 時，直接顯示文字版
-let webglSupport
-function canUseWebGL() {
-  if (webglSupport === undefined) {
-    try {
-      const gl = document.createElement('canvas').getContext('webgl2')
-      webglSupport = Boolean(gl)
-      gl?.getExtension('WEBGL_lose_context')?.loseContext() // 測試完馬上釋放
-    } catch {
-      webglSupport = false
-    }
-  }
-  return webglSupport
-}
-
-// 3D 畫面出錯時改顯示文字版，不會讓整頁變成空白
-class HallBoundary extends Component {
-  state = { failed: false }
-  static getDerivedStateFromError() { return { failed: true } }
-  componentDidCatch(error) {
-    console.warn('無法顯示3D 展廳，將顯示純文字', error)
-    this.props.onError()
-  }
-  render() { return this.state.failed ? null : this.props.children }
-}
-
 export default function CardPanel({ card, activeId, onSelect, emptyHint = '還沒有展品' }) {
   const panel = useRef()
+  // 瀏覽器或顯示卡不支援 3D 時，直接顯示文字版
   const [view, setView] = useState(() => (canUseWebGL() ? 'hall' : 'text'))
   const [full, setFull] = useState(false)
   const [layout, setLayout] = useState('side') // 說明卡放在右邊（side）或下面（sheet）
@@ -112,11 +88,11 @@ export default function CardPanel({ card, activeId, onSelect, emptyHint = '還�
 
       {view === 'hall' ? (
         <div className="hall-stage">
-          <HallBoundary onError={() => setView('text')}>
+          <SceneBoundary onError={() => setView('text')}>
             <Suspense fallback={<p className="hall-hint">展廳載入中…</p>}>
               <ExhibitHall exhibits={exhibits} activeIndex={index} onSelect={select} layout={layout} />
             </Suspense>
-          </HallBoundary>
+          </SceneBoundary>
           {!active && (
             <p className="hall-hint">
               {exhibits.length === 0 ? emptyHint

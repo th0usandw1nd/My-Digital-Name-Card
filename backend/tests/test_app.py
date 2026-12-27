@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, SQLModel, select
 
 import auth
+from cards import public_version
 from db import Card, ExhibitImage, LoginSession, User, engine, init_db
 import rag
 import voice
@@ -298,6 +299,17 @@ def test_sample_questions(browser):
     for bad in ([{"question": "", "answer": "有答案沒問題"}], [{"question": "字" * 101}],
                 [{"question": "問", "answer": "字" * 1001}], [{"question": "問"}] * 5):
         assert put(bad).status_code == 422
+
+
+def test_gender(browser):
+    a, visitor = register(browser(), "ming"), browser()
+    assert visitor.get("/api/cards/linyuchen").json()["gender"] == "male"  # 範例名片
+    assert public_version(content())["name"] == "小明"  # 舊名片沒有這個欄位也能讀取
+    save(a)
+    assert visitor.get("/api/cards/ming").json()["gender"] == ""
+    save(a, gender="female")
+    assert visitor.get("/api/cards/ming").json()["gender"] == "female"
+    assert a.put("/api/me/card", json=content(gender="robot")).status_code == 422
 
 
 def test_chat_uses_the_right_card_and_refreshes(browser):

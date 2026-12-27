@@ -159,6 +159,16 @@ p { margin: 0; line-height: 1.75; }
 .examples button.static { cursor: default; }
 .examples button.static:hover { border-color: var(--line); color: var(--chip-text); }
 .msg.note { align-self: center; background: none; color: var(--muted); font-size: 13px; padding: 0; }
+/* 語音模式的人物在上面，對話氣泡在下面；回應太長時氣泡自己捲動，人物大小不變 */
+.voice-stage { position: relative; flex: 1 1 0; min-height: 160px; background: var(--accent-soft); border-bottom: 1px solid var(--line); }
+.voice-stage-hint { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+/* 直向滑動留給網頁捲動，橫向拖曳才轉動人物 */
+.voice-canvas { cursor: grab; touch-action: pan-y !important; user-select: none; }
+.voice-canvas:active { cursor: grabbing; }
+.voice-stage-tip { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 12px; pointer-events: none; }
+.messages.with-avatar { flex: none; height: 32%; min-height: 110px; }
+.messages.with-avatar .msg.assistant { max-width: 100%; }
+.voice-heard { align-self: flex-end; text-align: right; }
 .voice-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 18px 18px; }
 .voice-state { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 .voice-state.listening, .voice-state.speaking { color: var(--text); }
@@ -206,6 +216,8 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .form { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
 .form label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .form input, .form textarea { font: inherit; width: 100%; padding: 9px 12px; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+.form select { font: inherit; padding: 9px 12px; border-radius: var(--radius);
   border: 1px solid var(--line); background: var(--panel); color: var(--text); }
 .form textarea { resize: vertical; line-height: 1.7; }
 

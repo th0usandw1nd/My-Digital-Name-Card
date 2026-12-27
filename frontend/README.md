@@ -35,4 +35,6 @@ npm run dev
 - `src/components/CardEditor.jsx`：編輯名片的表單。
 - `src/components/CardPanel.jsx`、`ChatPanel.jsx`：左右兩欄。
 - `src/components/PortfolioScene.jsx`：three.js 場景。
+- `src/components/VoicePanel.jsx`、`VoiceAvatar.jsx`：語音模式和它的人物模型（。
+- `src/assets/models/`：壓縮過的人物模型（VRM）。
 

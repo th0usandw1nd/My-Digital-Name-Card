@@ -1,7 +1,11 @@
-// 語音模式：外觀和文字聊天相同，但沒有打字框；按下「開始語音對話」後直接用說的。
-// 雙方說的話會即時轉成文字，顯示在對話框裡。
-import { useEffect, useRef, useState } from 'react'
+// 語音模式：上方是人物（名片有填性別時才顯示），下方是 AI 分身的一個對話氣泡，沒有打字框。
+// 按下「開始語音對話」後直接用說的；AI 分身每次有新的回應，就換掉氣泡裡的文字。
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { startVoice } from '../api/voice.js'
+import { SceneBoundary, canUseWebGL } from './webgl.jsx'
+
+const VoiceAvatar = lazy(() => import('./VoiceAvatar.jsx'))
+const GENDERS = ['female', 'male']
 
 const STATE_LABEL = {
   idle: '開始後直接對著麥克風說話',
@@ -11,33 +15,33 @@ const STATE_LABEL = {
 }
 
 export default function VoicePanel({ card, username, onTopic }) {
-  const [messages, setMessages] = useState([
-    { role: 'assistant', content: `嗨，我是${card.name}的 AI 分身。按下「開始語音對話」，就可以直接用說的問我問題！` },
-  ])
+  const [reply, setReply] = useState(
+    `嗨，我是${card.name}的 AI 分身。按下「開始語音對話」，就可以直接用說的問我問題！`)
+  const [heard, setHeard] = useState('') // 訪客最近說的一句話，讓人確認有沒有聽錯
+  const [notice, setNotice] = useState(null) // { text, error }：對話結束或無法開始的說明
   const [state, setState] = useState('idle')
+  const [avatarFailed, setAvatarFailed] = useState(false)
   const callRef = useRef(null)
-  const listRef = useRef(null)
-  const answerRef = useRef('') // 這一輪 AI 分身說過的話，用來判斷提到哪件展品
+  const bubbleRef = useRef(null)
+  const answerRef = useRef('') // 這一輪 AI 分身說過的話；空的代表下一段文字是新的回應
+  const heardRef = useRef('')
   const shownRef = useRef(null)
+  const showAvatar = GENDERS.includes(card.gender) && !avatarFailed && canUseWebGL()
 
-  useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight })
-  }, [messages])
+  useEffect(() => { // 回應太長時，捲到最新的文字
+    bubbleRef.current?.scrollTo({ top: bubbleRef.current.scrollHeight })
+  }, [reply, notice])
 
   useEffect(() => () => callRef.current?.stop(), []) // 切回文字模式或離開頁面時掛斷
 
-  // 同一個人連續說的片段接在同一個氣泡裡；換人說話或一輪結束後才開新氣泡
-  function append(role, text) {
-    setMessages((m) => {
-      const last = m[m.length - 1]
-      if (last?.role === role && last.live) return [...m.slice(0, -1), { ...last, content: last.content + text }]
-      return [...m, { role, content: text.trimStart(), live: true }]
-    })
+  function onUserText(text) {
+    heardRef.current += text
+    setHeard(heardRef.current.trim())
   }
 
   function onAssistantText(text) {
-    append('assistant', text)
     answerRef.current += text
+    setReply(answerRef.current.trimStart())
     // AI 分身提到某件展品時，把 3D 展廳的鏡頭移過去（每輪只移一次）
     const topic = card.sections.find((s) => answerRef.current.includes(s.title))
     if (topic && shownRef.current !== topic.id) {
@@ -46,19 +50,22 @@ export default function VoicePanel({ card, username, onTopic }) {
     }
   }
 
+  // 只清掉紀錄，畫面上的文字會留到下一次回應
   function onTurnEnd() {
-    setMessages((m) => m.map((msg) => (msg.live ? { ...msg, live: false } : msg)))
     answerRef.current = ''
+    heardRef.current = ''
     shownRef.current = null
   }
 
   async function start() {
     setState('connecting')
+    setNotice(null)
+    setHeard('')
     let ended = false // 連上後馬上被 Gemini 關閉時，不要再顯示「正在聽」
     try {
       callRef.current = await startVoice({
         username,
-        onUserText: (text) => append('user', text),
+        onUserText,
         onAssistantText,
         onTurnEnd,
         onSpeaking: (speaking) => setState((s) => (s === 'idle' ? s : speaking ? 'speaking' : 'listening')),
@@ -67,13 +74,13 @@ export default function VoicePanel({ card, username, onTopic }) {
           callRef.current = null
           setState('idle')
           onTurnEnd()
-          setMessages((m) => [...m, { role: 'assistant', content: `（語音對話已結束${reason ? `：${reason}` : ''}）`, note: true }])
+          setNotice({ text: `（語音對話已結束${reason ? `：${reason}` : ''}）` })
         },
       })
       if (!ended) setState('listening')
     } catch (err) {
       setState('idle')
-      setMessages((m) => [...m, { role: 'assistant', content: `無法開始語音對話：${err.message}`, error: true }])
+      setNotice({ text: `無法開始語音對話：${err.message}`, error: true })
     }
   }
 
@@ -87,10 +94,19 @@ export default function VoicePanel({ card, username, onTopic }) {
   const active = state !== 'idle'
   return (
     <>
-      <div className="messages" ref={listRef}>
-        {messages.map((m, i) => (
-          <div key={i} className={`msg ${m.role} ${m.error ? 'error' : ''} ${m.note ? 'note' : ''}`}>{m.content}</div>
-        ))}
+      {showAvatar && (
+        <div className="voice-stage">
+          <SceneBoundary onError={() => setAvatarFailed(true)}>
+            <Suspense fallback={<p className="voice-stage-hint muted">人物載入中…</p>}>
+              <VoiceAvatar gender={card.gender} onError={() => setAvatarFailed(true)} />
+            </Suspense>
+          </SceneBoundary>
+        </div>
+      )}
+      <div className={`messages ${showAvatar ? 'with-avatar' : ''}`} ref={bubbleRef}>
+        {heard && <p className="voice-heard muted">你說：{heard}</p>}
+        <div className="msg assistant" aria-live="polite">{reply}</div>
+        {notice && <div className={`msg ${notice.error ? 'error' : 'note'}`}>{notice.text}</div>}
       </div>
 
       {/* 語音模式下範例問題只是參考，按了不會有反應 */}

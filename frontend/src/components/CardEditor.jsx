@@ -12,6 +12,7 @@ const blankExhibit = () => ({ key: newKey(), title: '', body: '', image: null, v
 export default function CardEditor({ content, onSave, onCancel }) {
   const [form, setForm] = useState({
     ...content,
+    gender: content.gender ?? '', // 較早儲存的名片沒有這個欄位
     tags: content.tags.join('、'),
     sections: content.sections.map((s) => ({
       ...blankExhibit(), ...s, video: s.video ? `https://youtu.be/${s.video}` : '',
@@ -82,6 +83,13 @@ export default function CardEditor({ content, onSave, onCancel }) {
       </label>
       <label>目標
         <input value={form.goal} onChange={set('goal')} required maxLength={80} placeholder="例如：目標：資訊工程學系" />
+      </label>
+      <label>性別（可不填，會公開，用來決定語音模式顯示的人物）
+        <select value={form.gender} onChange={set('gender')}>
+          <option value="">不填，不顯示人物</option>
+          <option value="female">女</option>
+          <option value="male">男</option>
+        </select>
       </label>
       <label>標籤（可不填，用頓號或逗號分開）
         <input value={form.tags} onChange={set('tags')} placeholder="例如：Python、Arduino" />

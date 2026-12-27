@@ -96,7 +96,7 @@ function micError(err) {
 // callbacks：
 //   onUserText(片段)       訪客說的話（逐段送來）
 //   onAssistantText(片段)  AI 分身說的話（逐段送來）
-//   onTurnEnd()            AI 分身這一輪說完了
+//   onTurnEnd()            AI 分身這一輪說完了，或被訪客打斷
 //   onSpeaking(true/false) AI 分身是否正在出聲
 //   onClose(原因)          對話結束（原因可能是空字串）
 export async function startVoice({ username, onUserText, onAssistantText, onTurnEnd, onSpeaking, onClose }) {
@@ -136,7 +136,10 @@ export async function startVoice({ username, onUserText, onAssistantText, onTurn
         onmessage(message) {
           const content = message.serverContent
           if (!content) return
-          if (content.interrupted) player.stop() // 訪客開始說話，AI 分身停下來
+          if (content.interrupted) { // 訪客開始說話，AI 分身停下來
+            player.stop()
+            onTurnEnd()
+          }
           for (const part of content.modelTurn?.parts ?? []) {
             if (part.inlineData?.data) player.play(part.inlineData.data)
           }

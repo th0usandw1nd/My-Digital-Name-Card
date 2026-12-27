@@ -6,7 +6,7 @@
 """
 
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import parse_qs, urlsplit
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
@@ -72,6 +72,7 @@ class CardContent(BaseModel):
     name: text(40)
     school: text(80)
     goal: text(80)
+    gender: Literal["", "female", "male"] = ""  # 決定語音模式顯示的人物；沒填就不顯示
     tags: list[text(30)] = Field(default=[], max_length=12)
     sections: list[Section] = Field(default=[], max_length=MAX_EXHIBITS)  # 展品
     questions: list[SampleQuestion] = Field(default=[], max_length=4)  # 沒填時前端用展品標題產生
@@ -79,7 +80,7 @@ class CardContent(BaseModel):
 
 def new_content(name: str) -> dict:
     """剛註冊時的空白名片。還沒儲存過，所以不會公開。"""
-    return {"name": name, "school": "", "goal": "", "tags": [], "sections": [], "questions": []}
+    return {"name": name, "school": "", "goal": "", "gender": "", "tags": [], "sections": [], "questions": []}
 
 
 def public_version(content: dict) -> dict | None:

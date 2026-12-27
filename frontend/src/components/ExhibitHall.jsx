@@ -7,6 +7,7 @@ import {
 } from '@react-three/drei'
 import { AdditiveBlending, CanvasTexture, Color, DoubleSide, MathUtils, SRGBColorSpace, TextureLoader, Vector3 } from 'three'
 import { imageUrl, youtubeThumb } from '../api/media.js'
+import FrameDriver from './FrameDriver.jsx'
 
 const COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#ef4444', '#8b5cf6', '#14b8a6']
 const BACKGROUND = '#0b1020'
@@ -18,6 +19,9 @@ const PLINTH = { width: 1, height: 0.7, depth: 0.7 }
 const FRAME_BOTTOM = PLINTH.height + 0.12
 const FRAME_MAX = { width: 1.4, height: 1.25 }
 const FRAME_CENTER = FRAME_BOTTOM + 0.6 // 鏡頭對準的高度
+
+// 光束、光暈等小東西放在這一層：鏡頭看得到，但地板的倒影不畫，倒影就不用把整個場景重畫一次
+const NO_REFLECTION = 1
 
 const padNumber = (n) => String(n).padStart(2, '0')
 
@@ -151,7 +155,7 @@ function LightBeam({ strength }) {
     u.value = MathUtils.damp(u.value, strength, 6, delta)
   })
   return (
-    <mesh position={[0, PLINTH.height + 1.8, 0.05]}>
+    <mesh position={[0, PLINTH.height + 1.8, 0.05]} layers={NO_REFLECTION}>
       <cylinderGeometry args={[0.06, 0.9, 3.6, 32, 1, true]} />
       <shaderMaterial ref={material} args={[beamShader]} uniforms={uniforms} transparent depthWrite={false}
         blending={AdditiveBlending} side={DoubleSide} />
@@ -222,7 +226,7 @@ function Stand({ exhibit, index, total, active, onSelect, getLabel }) {
         <boxGeometry args={[PLINTH.width + 0.02, 0.012, PLINTH.depth + 0.02]} />
         <meshStandardMaterial color={color} emissive={color} emissiveIntensity={active ? 1.4 : 0.35} />
       </mesh>
-      <mesh position={[0, FRAME_BOTTOM - 0.05, -0.12]}>
+      <mesh position={[0, FRAME_BOTTOM - 0.05, -0.12]} layers={NO_REFLECTION}>
         <boxGeometry args={[0.36, 0.1, 0.1]} />
         <meshStandardMaterial color="#1f2937" metalness={0.6} roughness={0.4} />
       </mesh>
@@ -239,11 +243,11 @@ function Stand({ exhibit, index, total, active, onSelect, getLabel }) {
         </mesh>
         {exhibit.video && (
           <group position={[0, 0, 0.01]}>
-            <mesh>
+            <mesh layers={NO_REFLECTION}>
               <circleGeometry args={[0.13, 32]} />
               <meshBasicMaterial color="#ef4444" toneMapped={false} />
             </mesh>
-            <mesh position={[0.015, 0, 0.001]}>
+            <mesh position={[0.015, 0, 0.001]} layers={NO_REFLECTION}>
               <circleGeometry args={[0.06, 3]} />
               <meshBasicMaterial color="#ffffff" toneMapped={false} />
             </mesh>
@@ -252,7 +256,7 @@ function Stand({ exhibit, index, total, active, onSelect, getLabel }) {
       </group>
 
       <LightBeam strength={active ? 0.55 : hover ? 0.35 : 0.16} />
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, 0.2]}>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, 0.2]} layers={NO_REFLECTION}>
         <planeGeometry args={[2.6, 2.6]} />
         <meshBasicMaterial map={getGlow()} color={color} transparent opacity={active ? 0.9 : 0.4}
           depthWrite={false} blending={AdditiveBlending} toneMapped={false} />
@@ -307,6 +311,8 @@ function CameraRig({ total, activeIndex, layout }) {
   const idle = useRef(0)
   const { size, camera, gl, events } = useThree()
   const reduced = useMemo(reducedMotion, [])
+
+  useEffect(() => { camera.layers.enable(NO_REFLECTION) }, [camera])
 
   useEffect(() => {
     const c = controls.current
@@ -373,7 +379,7 @@ export default function ExhibitHall({ exhibits, activeIndex, onSelect, layout })
   const mobile = useMemo(isTouch, [])
   return (
     <>
-      <Canvas camera={{ position: [0, 3.5, 11], fov: 42 }} dpr={[1, mobile ? 1.5 : 1.75]}
+      <Canvas camera={{ position: [0, 3.5, 11], fov: 42 }} dpr={[1, mobile ? 1.25 : 1.5]} frameloop="never"
         onPointerMissed={() => onSelect(-1)}>
         <color attach="background" args={[BACKGROUND]} />
         <fog attach="fog" args={[BACKGROUND, 10, 26]} />
@@ -394,10 +400,11 @@ export default function ExhibitHall({ exhibits, activeIndex, onSelect, layout })
 
         <mesh rotation-x={-Math.PI / 2}>
           <planeGeometry args={[60, 60]} />
-          <MeshReflectorMaterial resolution={mobile ? 256 : 512} blur={[300, 80]} mixBlur={1} mixStrength={25}
+          <MeshReflectorMaterial resolution={mobile ? 256 : 384} blur={[300, 80]} mixBlur={1} mixStrength={25}
             roughness={1} depthScale={1} minDepthThreshold={0.4} maxDepthThreshold={1.4}
             color="#111827" metalness={0.5} />
         </mesh>
+        <FrameDriver wakeKey={activeIndex} />
         <CameraRig total={exhibits.length} activeIndex={activeIndex} layout={layout} />
       </Canvas>
 
