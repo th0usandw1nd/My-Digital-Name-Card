@@ -159,16 +159,22 @@ p { margin: 0; line-height: 1.75; }
 .examples button.static { cursor: default; }
 .examples button.static:hover { border-color: var(--line); color: var(--chip-text); }
 .msg.note { align-self: center; background: none; color: var(--muted); font-size: 13px; padding: 0; }
-/* 語音模式的人物在上面，對話氣泡在下面；回應太長時氣泡自己捲動，人物大小不變 */
-.voice-stage { position: relative; flex: 1 1 0; min-height: 160px; background: var(--accent-soft); border-bottom: 1px solid var(--line); }
+/* 語音模式：人物佔滿整個區域，氣泡浮在上方；回應太長時氣泡自己捲動 */
+.voice-stage { position: relative; flex: 1 1 0; min-height: 200px; overflow: hidden; }
+.voice-stage.with-avatar { background: var(--accent-soft); border-bottom: 1px solid var(--line); }
 .voice-stage-hint { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 /* 直向滑動留給網頁捲動，橫向拖曳才轉動人物 */
 .voice-canvas { cursor: grab; touch-action: pan-y !important; user-select: none; }
 .voice-canvas:active { cursor: grabbing; }
-.voice-stage-tip { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 12px; pointer-events: none; }
-.messages.with-avatar { flex: none; height: 32%; min-height: 110px; }
-.messages.with-avatar .msg.assistant { max-width: 100%; }
-.voice-heard { align-self: flex-end; text-align: right; }
+/* 氣泡以外的空白處不擋滑鼠，仍然可以拖曳人物 */
+.voice-bubbles { position: absolute; inset: 0 0 auto; max-height: 100%; padding: 12px 14px; pointer-events: none;
+  display: flex; flex-direction: column; gap: 8px; }
+.with-avatar .voice-bubbles { max-height: min(max(30%, 130px), 50%); } /* 人物從這個高度開始，見 VoiceAvatar.jsx 的 topSpace */
+.voice-bubbles .msg { flex: none; max-width: 100%; padding: 6px 12px; font-size: 15px; line-height: 1.6; pointer-events: auto; }
+.voice-bubbles .msg.assistant { flex: 0 1 auto; min-height: 42px; overflow: auto; }
+.with-avatar .msg.assistant { background: var(--panel); box-shadow: 0 2px 10px rgba(15, 23, 42, .14); }
+.voice-bubbles .msg.user { font-size: 13px; padding: 3px 12px; }
+.voice-bubbles .msg.user span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; } /* 太長時用「…」省略 */
 .voice-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 18px 18px; }
 .voice-state { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 .voice-state.listening, .voice-state.speaking { color: var(--text); }

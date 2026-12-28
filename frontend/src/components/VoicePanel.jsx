@@ -1,4 +1,4 @@
-// 語音模式：上方是人物（名片有填性別時才顯示），下方是 AI 分身的一個對話氣泡，沒有打字框。
+// 語音模式：人物佔滿面板（名片有填性別時才顯示），對話氣泡浮在人物上方，沒有打字框。
 // 按下「開始語音對話」後直接用說的；AI 分身每次有新的回應，就換掉氣泡裡的文字。
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { startVoice } from '../api/voice.js'
@@ -28,9 +28,9 @@ export default function VoicePanel({ card, username, onTopic }) {
   const shownRef = useRef(null)
   const showAvatar = GENDERS.includes(card.gender) && !avatarFailed && canUseWebGL()
 
-  useEffect(() => { // 回應太長時，捲到最新的文字
-    bubbleRef.current?.scrollTo({ top: bubbleRef.current.scrollHeight })
-  }, [reply, notice])
+  useEffect(() => { // 對話中回應太長時，捲到最新的文字；開頭的招呼語不用捲
+    if (callRef.current) bubbleRef.current.scrollTo({ top: bubbleRef.current.scrollHeight })
+  }, [reply])
 
   useEffect(() => () => callRef.current?.stop(), []) // 切回文字模式或離開頁面時掛斷
 
@@ -94,19 +94,19 @@ export default function VoicePanel({ card, username, onTopic }) {
   const active = state !== 'idle'
   return (
     <>
-      {showAvatar && (
-        <div className="voice-stage">
+      <div className={`voice-stage ${showAvatar ? 'with-avatar' : ''}`}>
+        {showAvatar && (
           <SceneBoundary onError={() => setAvatarFailed(true)}>
             <Suspense fallback={<p className="voice-stage-hint muted">人物載入中…</p>}>
               <VoiceAvatar gender={card.gender} onError={() => setAvatarFailed(true)} />
             </Suspense>
           </SceneBoundary>
+        )}
+        <div className="voice-bubbles">
+          {heard && <div className="msg user"><span>你說：{heard}</span></div>}
+          <div className="msg assistant" aria-live="polite" ref={bubbleRef}>{reply}</div>
+          {notice && <div className={`msg ${notice.error ? 'error' : 'note'}`}>{notice.text}</div>}
         </div>
-      )}
-      <div className={`messages ${showAvatar ? 'with-avatar' : ''}`} ref={bubbleRef}>
-        {heard && <p className="voice-heard muted">你說：{heard}</p>}
-        <div className="msg assistant" aria-live="polite">{reply}</div>
-        {notice && <div className={`msg ${notice.error ? 'error' : 'note'}`}>{notice.text}</div>}
       </div>
 
       {/* 語音模式下範例問題只是參考，按了不會有反應 */}

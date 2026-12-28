@@ -1,9 +1,9 @@
-// 語音模式的人物：依名片的性別載入 VRM 模型，顯示半身。
+// 語音模式的人物：依名片的性別載入 VRM 模型，顯示全身。
 // 模型由 VRoid Studio 匯出後壓縮過（src/assets/models/）。
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm'
-import { MathUtils, Vector3 } from 'three'
+import { Box3, MathUtils } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import FrameDriver from './FrameDriver.jsx'
 
@@ -11,6 +11,12 @@ const MODELS = {
   female: new URL('../assets/models/female.vrm', import.meta.url).href,
   male: new URL('../assets/models/male.vrm', import.meta.url).href,
 }
+
+// 人物上方留給對話氣泡的空間：畫面高度的 30%，至少 130 像素。
+// 要和 styles.css 的 .voice-bubbles 最大高度相同，氣泡才不會蓋到臉。
+const topSpace = (height) => Math.min(Math.max(0.3, 130 / height), 0.5)
+const BOTTOM = 0.04 // 腳下留白的比例
+const WIDTH = 1.1 // 至少要看得到的寬度（公尺），轉動時手才不會超出畫面
 
 async function loadModel(url) {
   const loader = new GLTFLoader()
@@ -40,6 +46,8 @@ function blinkAt(time) {
 function Character({ url, angle, onReady, onError }) {
   const [vrm, setVrm] = useState(null)
   const camera = useThree((state) => state.camera)
+  const size = useThree((state) => state.size)
+  const box = useMemo(() => vrm && new Box3().setFromObject(vrm.scene), [vrm]) // 從腳底到頭頂的範圍
   const reduced = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
 
   useEffect(() => {
@@ -61,13 +69,15 @@ function Character({ url, angle, onReady, onError }) {
     }
   }, [url])
 
-  // 男女身高不同，依頭的高度決定鏡頭位置，兩個模型的構圖才會一樣
+  // 依身高和面板大小決定鏡頭的距離與高度，讓全身剛好放進氣泡下方的空間
   useEffect(() => {
-    if (!vrm) return
-    const head = vrm.humanoid.getNormalizedBoneNode('head').getWorldPosition(new Vector3())
-    camera.position.set(0, head.y - 0.02, 1.45)
-    camera.lookAt(0, head.y - 0.05, 0)
-  }, [vrm, camera])
+    if (!box) return
+    const figure = (box.max.y - box.min.y) / (1 - topSpace(size.height) - BOTTOM)
+    const height = Math.max(figure, WIDTH * (size.height / size.width)) // 畫面要涵蓋的高度（公尺）
+    const y = box.min.y + height * (0.5 - BOTTOM)
+    camera.position.set(0, y, height / 2 / Math.tan(MathUtils.degToRad(camera.fov / 2)))
+    camera.lookAt(0, y, 0)
+  }, [box, camera, size.width, size.height])
 
   // 每個畫面的動作。之後的對嘴（expressionManager 的 aa、ih、ou、ee、oh）
   // 和視線跟隨（vrm.lookAt.target）也加在這裡，要在 vrm.update 之前設定。
@@ -89,7 +99,6 @@ function Character({ url, angle, onReady, onError }) {
 
 export default function VoiceAvatar({ gender, onError }) {
   const [ready, setReady] = useState(false)
-  const [turned, setTurned] = useState(false) // 轉過一次後就不再顯示操作提示
   const angle = useRef(0)
   const drag = useRef(null) // 拖曳中的 { id, x }
 
@@ -103,7 +112,6 @@ export default function VoiceAvatar({ gender, onError }) {
     const dx = event.clientX - drag.current.x
     drag.current.x = event.clientX
     angle.current += dx * 0.012 // 拖曳約 260 像素轉半圈
-    if (dx) setTurned(true)
   }
   function onPointerEnd(event) {
     if (drag.current?.id === event.pointerId) drag.current = null
@@ -116,7 +124,7 @@ export default function VoiceAvatar({ gender, onError }) {
   return (
     <>
       {/* flat：不要套用電影色調，保留 VRoid 原本的動畫風格顏色 */}
-      <Canvas flat frameloop="never" dpr={[1, 1.5]} camera={{ fov: 26, near: 0.1, far: 10 }} className="voice-canvas"
+      <Canvas flat frameloop="never" dpr={[1, 1.5]} camera={{ fov: 20, near: 0.1, far: 30 }} className="voice-canvas"
         role="img" aria-label="AI 分身的人物模型"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} onDoubleClick={faceFront}>
@@ -124,7 +132,6 @@ export default function VoiceAvatar({ gender, onError }) {
         <directionalLight position={[1, 1.5, 2]} intensity={Math.PI} />
         <Character url={MODELS[gender]} angle={angle} onReady={() => setReady(true)} onError={onError} />
       </Canvas>
-      {ready && !turned}
       {!ready && <p className="voice-stage-hint muted">人物載入中…</p>}
     </>
   )

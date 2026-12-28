@@ -84,7 +84,7 @@ export default function CardEditor({ content, onSave, onCancel }) {
       <label>目標
         <input value={form.goal} onChange={set('goal')} required maxLength={80} placeholder="例如：目標：資訊工程學系" />
       </label>
-      <label>性別（可不填，會公開，用來決定語音模式顯示的人物）
+      <label>性別
         <select value={form.gender} onChange={set('gender')}>
           <option value="">不填，不顯示人物</option>
           <option value="female">女</option>
