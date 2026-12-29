@@ -1,6 +1,9 @@
 // 語音模式：人物佔滿面板（名片有填性別時才顯示），對話氣泡浮在人物上方，沒有打字框。
 // 按下「開始語音對話」後直接用說的；AI 分身每次有新的回應，就換掉氣泡裡的文字。
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { ConverterFactory } from 'opencc-js/core'
+import fromCn from 'opencc-js/from/cn'
+import toTw from 'opencc-js/to/tw'
 import { startVoice } from '../api/voice.js'
 import { SceneBoundary, canUseWebGL } from './webgl.jsx'
 
@@ -13,6 +16,12 @@ const STATE_LABEL = {
   listening: '正在聽，請直接說話',
   speaking: 'AI 分身說話中',
 }
+
+// Gemini 的語音轉文字常常輸出簡體，提示詞也管不到，所以顯示前轉成台灣繁體。
+// 只換字、不換詞（用 tw，不用 twp）：twp 會改錯原本正確的繁體，例如「文件」→「檔案」。
+// OpenCC 一律用正式的「臺」，再改成網站上慣用的「台」。
+const convert = ConverterFactory(fromCn, toTw)
+const toTaiwan = (text) => convert(text).replaceAll('臺', '台')
 
 export default function VoicePanel({ card, username, onTopic }) {
   const [reply, setReply] = useState(
@@ -34,16 +43,18 @@ export default function VoicePanel({ card, username, onTopic }) {
 
   useEffect(() => () => callRef.current?.stop(), []) // 切回文字模式或離開頁面時掛斷
 
+  // 文字是一小段一小段送來的。每次都把整句重新轉換，被切開的詞（例如「头」「发」）才會轉對
   function onUserText(text) {
     heardRef.current += text
-    setHeard(heardRef.current.trim())
+    setHeard(toTaiwan(heardRef.current).trim())
   }
 
   function onAssistantText(text) {
     answerRef.current += text
-    setReply(answerRef.current.trimStart())
-    // AI 分身提到某件展品時，把 3D 展廳的鏡頭移過去（每輪只移一次）
-    const topic = card.sections.find((s) => answerRef.current.includes(s.title))
+    const answer = toTaiwan(answerRef.current)
+    setReply(answer.trimStart())
+    // AI 分身提到某件展品時，把 3D 展廳的鏡頭移過去（每輪只移一次）。標題也轉換，兩邊的用字才會一致
+    const topic = card.sections.find((s) => answer.includes(toTaiwan(s.title)))
     if (topic && shownRef.current !== topic.id) {
       shownRef.current = topic.id
       onTopic(topic.id)
