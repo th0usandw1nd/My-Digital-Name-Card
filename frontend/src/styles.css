@@ -198,6 +198,8 @@ a { color: var(--accent); }
 .shell { display: flex; align-items: flex-start; }
 .content { flex: 1; min-width: 0; }
 .sidebar { position: sticky; top: 56px; flex: none; width: 200px; height: calc(100vh - 56px); overflow: auto;
+  height: calc(100dvh - 56px); /* 手機的網址列會佔高度，用 dvh 最下面的連結才不會被擋住 */
+  display: flex; flex-direction: column;
   padding: 12px; background: var(--panel); border-right: 1px solid var(--line); z-index: 10; }
 .sidebar nav { display: flex; flex-direction: column; gap: 4px; }
 .sidebar nav a, .sidebar nav button { padding: 10px 12px; border: none; border-radius: var(--radius); background: none;
@@ -205,6 +207,10 @@ a { color: var(--accent); }
 .sidebar nav a:hover, .sidebar nav button:hover, .sidebar nav a.active { background: var(--accent-soft); color: var(--accent); }
 .sidebar nav a.active { font-weight: 600; }
 .sidebar .notice { margin-top: 8px; }
+/* margin-top: auto 把連結推到最下面；負的 margin 抵銷側欄的 padding，讓它貼齊邊緣 */
+.repo-link { margin: auto -12px -12px; padding: 12px 24px; border-top: 1px solid var(--line);
+  color: var(--muted); font-size: 14px; text-decoration: none; }
+.repo-link:hover { background: var(--accent-soft); color: var(--accent); }
 .backdrop { display: none; }
 button { font: inherit; }
 button.link { border: none; background: none; padding: 0; color: var(--accent); cursor: pointer; }

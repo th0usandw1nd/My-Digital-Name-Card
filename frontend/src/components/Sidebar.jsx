@@ -4,7 +4,6 @@ import { api } from '../api/client.js'
 import { useAuth } from '../auth.jsx'
 
 // 左側選單。要新增項目時，在 <nav> 裡加一行 NavLink。
-// 收合按鈕在 App.jsx 的頂部列；onNavigate 讓手機版選完項目後自動收起。
 export default function Sidebar({ onNavigate }) {
   const { user, setUser } = useAuth()
   const navigate = useNavigate()
@@ -32,6 +31,7 @@ export default function Sidebar({ onNavigate }) {
         {user === null && <NavLink to="/login" onClick={onNavigate}>登入／註冊</NavLink>}
       </nav>
       {error && <p className="notice bad" role="alert">{error}</p>}
+      <a className="repo-link" href="https://github.com/th0usandw1nd/My-Digital-Name-Card"target="_blank" rel="noreferrer">GitHub 原始碼</a>
     </aside>
   )
 }
