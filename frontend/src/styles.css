@@ -163,10 +163,7 @@ p { margin: 0; line-height: 1.75; }
 .voice-stage { position: relative; flex: 1 1 0; min-height: 200px; overflow: hidden; }
 .voice-stage.with-avatar { background: var(--accent-soft); border-bottom: 1px solid var(--line); }
 .voice-stage-hint { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
-/* 直向滑動留給網頁捲動，橫向拖曳才轉動人物 */
-.voice-canvas { cursor: grab; touch-action: pan-y !important; user-select: none; }
-.voice-canvas:active { cursor: grabbing; }
-/* 氣泡以外的空白處不擋滑鼠，仍然可以拖曳人物 */
+.voice-canvas { pointer-events: none !important; } /* 人物只供觀看，手機在上面滑動時照常捲動網頁 */
 .voice-bubbles { position: absolute; inset: 0 0 auto; max-height: 100%; padding: 12px 14px; pointer-events: none;
   display: flex; flex-direction: column; gap: 8px; }
 .with-avatar .voice-bubbles { max-height: min(max(30%, 130px), 50%); } /* 人物從這個高度開始，見 VoiceAvatar.jsx 的 topSpace */
@@ -208,7 +205,7 @@ a { color: var(--accent); }
 .sidebar nav a.active { font-weight: 600; }
 .sidebar .notice { margin-top: 8px; }
 /* margin-top: auto 把連結推到最下面；負的 margin 抵銷側欄的 padding，讓它貼齊邊緣 */
-.repo-link { margin: auto -12px -12px; padding: 12px 24px; border-top: 1px solid var(--line);
+.repo-link { display: flex; align-items: center; gap: 8px; margin: auto -12px -12px; padding: 12px 24px; border-top: 1px solid var(--line);
   color: var(--muted); font-size: 14px; text-decoration: none; }
 .repo-link:hover { background: var(--accent-soft); color: var(--accent); }
 .backdrop { display: none; }

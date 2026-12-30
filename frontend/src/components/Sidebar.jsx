@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { api } from '../api/client.js'
 import { useAuth } from '../auth.jsx'
+import { BsBoxArrowUpRight } from "react-icons/bs";
 
 // 左側選單。要新增項目時，在 <nav> 裡加一行 NavLink。
 export default function Sidebar({ onNavigate }) {
@@ -31,7 +32,7 @@ export default function Sidebar({ onNavigate }) {
         {user === null && <NavLink to="/login" onClick={onNavigate}>登入／註冊</NavLink>}
       </nav>
       {error && <p className="notice bad" role="alert">{error}</p>}
-      <a className="repo-link" href="https://github.com/th0usandw1nd/My-Digital-Name-Card"target="_blank" rel="noreferrer">GitHub 原始碼</a>
+      <a className="repo-link" href="https://github.com/th0usandw1nd/My-Digital-Name-Card" target="_blank" rel="noreferrer">GitHub repo <BsBoxArrowUpRight size={11}/></a>
     </aside>
   )
 }
