@@ -171,7 +171,7 @@ p { margin: 0; line-height: 1.75; }
 .voice-bubbles .msg.assistant { flex: 0 1 auto; min-height: 42px; overflow: auto; }
 .with-avatar .msg.assistant { background: var(--panel); box-shadow: 0 2px 10px rgba(15, 23, 42, .14); }
 .voice-bubbles .msg.user { font-size: 13px; padding: 3px 12px; }
-.voice-bubbles .msg.user span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; } /* 太長時用「…」省略 */
+.voice-bubbles .msg.user span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; } /* 太長時用「…」省略 */
 .voice-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 18px 18px; }
 .voice-state { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 .voice-state.listening, .voice-state.speaking { color: var(--text); }
