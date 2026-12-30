@@ -86,7 +86,7 @@ function blinkAt(time) {
 // 視線跟隨滑鼠：眼睛看向滑鼠，頭也跟著轉一點
 const GAZE_DISTANCE = 0.6 // 想像滑鼠在臉前方幾公尺，越小轉得越多
 const HEAD_TURN = 0.4 // 頭轉動的比例，0 是只動眼睛
-const HEAD_LIMIT = 0.5 // 頭最多轉幾弧度，約 20 度
+const HEAD_LIMIT = 0.5 // 頭最多轉幾弧度，約 29 度
 
 // 記住滑鼠在瀏覽器視窗裡的位置；離開頁面或使用觸控時是 null
 function useMouse() {
