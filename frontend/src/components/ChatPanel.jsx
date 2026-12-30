@@ -5,11 +5,11 @@ import { streamReply, checkBackend, CHECK_INTERVAL } from '../api/chat.js'
 const VoicePanel = lazy(() => import('./VoicePanel.jsx'))
 
 const STATUS_LABEL = {
-  mock: '模擬模式（未連線至模型服務）',
+  mock: '模擬模式',
   checking: '檢查連線中…',
-  online: '已連接至模型服務',
-  offline: '未連線至模型服務，使用模擬',
-  'no-ollama': '未連線至模型服務，使用模擬',
+  online: '已連線',
+  offline: '未連線（使用模擬）',
+  'no-ollama': '未連線（使用模擬）',
 }
 
 export default function ChatPanel({ card, username, onTopic }) {
