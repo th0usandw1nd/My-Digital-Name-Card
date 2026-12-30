@@ -37,4 +37,5 @@ npm run dev
 - `src/components/PortfolioScene.jsx`：three.js 場景。
 - `src/components/VoicePanel.jsx`、`VoiceAvatar.jsx`：語音模式和它的人物模型（。
 - `src/assets/models/`：壓縮過的人物模型（VRM）。
+- `src/assets/animations/`：人物的動作（VRMA）。來源與授權見資料夾裡的 `LICENSE.txt`。
 
