@@ -92,13 +92,13 @@ export default function ChatPanel({ card, username, onTopic }) {
         {canCheck && ( // 離線範例沒有後端，不提供語音模式
           <button type="button" className="mode-toggle" aria-pressed={voice} disabled={busy}
             onClick={() => setVoice((v) => !v)}>
-            {voice ? '切換文字模式' : '切換語音模式'}
+            {voice ? '切換至文字模式' : '切換至語音模式'}
           </button>
         )}
       </header>
 
       {voice ? (
-        <Suspense fallback={<div className="messages muted">語音模式載入中…</div>}>
+        <Suspense fallback={<div className="messages muted">載入中…</div>}>
           <VoicePanel card={card} username={username} onTopic={onTopic} />
         </Suspense>
       ) : (
