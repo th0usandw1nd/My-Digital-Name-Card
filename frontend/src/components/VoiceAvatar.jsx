@@ -94,12 +94,12 @@ function useMouse() {
   useEffect(() => {
     const page = document.documentElement
     const onMove = (event) => { mouse.current = event.pointerType === 'mouse' ? { x: event.clientX, y: event.clientY } : null }
-    const onLeave = () => { mouse.current = null }
+    // const onLeave = () => { mouse.current = null }
     window.addEventListener('pointermove', onMove)
-    page.addEventListener('pointerleave', onLeave)
+    // page.addEventListener('pointerleave', onLeave)
     return () => {
       window.removeEventListener('pointermove', onMove)
-      page.removeEventListener('pointerleave', onLeave)
+      // page.removeEventListener('pointerleave', onLeave)
     }
   }, [])
   return mouse
